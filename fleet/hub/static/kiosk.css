@@ -1,0 +1,193 @@
+/* host-pi's 800x480 touchscreen (Chromium --kiosk, touch only). Adds to the kiosk block in fred.css.
+   The whole page fits the screen: nothing scrolls, nothing moves except the 2 s poll. */
+html.kiosk, html.kiosk body { height: 100%; overflow: hidden; }
+html.kiosk body { min-height: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent; }
+.kiosk #page { height: 100vh; height: 100dvh; }
+
+/* Header: emblem, the AI strip (ai-line.css), clock */
+.kiosk .head { min-width: 0; }
+.kiosk .clk { font: 500 1.125rem/1 var(--mono); color: var(--txt); flex-shrink: 0; }
+
+/* Tiles */
+.ktile .ph { min-width: 0; }
+.ktile .ph .pname { white-space: nowrap; }
+.ktile .ph .ctr { overflow: hidden; text-overflow: ellipsis; }
+.ktile .reading { min-width: 0; overflow: hidden; }
+.ktile .reading .rleft { flex: 1 1 auto; min-width: 0; }
+/* The right-hand text ends where the LED bar ends (.kled has the same 0.75rem inset), and the temperature sits a little
+   lower, clear of the bar above it. */
+.ktile .reading { padding: 0.875rem 0.75rem 0; margin-bottom: -0.5rem; }   /* runs 0.5rem into the foot's empty top */
+.ktile .reading .v { line-height: 1; }
+/* The temperature and its thermistor line sit low: the bottom of the thermistor line is level with the bottom of
+   "Idle · Tap →" in the foot. CPU and Memory stay where they are. */
+.ktile .reading:not(.none) { overflow: visible; }
+.ktile .reading:not(.none) .rleft { transform: translateY(1.55rem); }
+.ktile .foot { padding-right: 0.75rem; }
+.ktile .reading .rside { white-space: nowrap; font: 0.875rem/1.3 var(--sans); color: var(--mut); }
+.ktile .reading.odd .rlab { color: var(--amb); }
+.ktile .reading.none .v { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ktile .foot { min-height: 44px; }
+.ktile .rside b { font: 500 0.875rem var(--mono); color: var(--txt); }
+.ktile .rside .hot, .ktile .rside .hot b { color: var(--amb); }
+.ktile .foot .quiet { font: 500 0.8125rem var(--sans); color: var(--dim); }
+.ktile .hb.stop { font-size: 1rem; }
+
+/* Bottom bar: standing status, volume, Talk, and STOP ALL */
+.kbar-l { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 0.75rem; }
+.kbar-r { flex: 0 0 auto; display: flex; align-items: center; gap: 0.5rem; }
+/* On the 2-column screens the right group is exactly the right tile column (the grid's gap is 0.5rem). */
+.kiosk #page:not(.doc):not(.tabbed) .kbar-r { flex: 0 0 calc(50% - 0.25rem); }
+.kiosk #page:not(.doc):not(.tabbed) .kbar-l { margin-right: -0.25rem; }      /* ends at the left tile's right edge */
+.kbar-r .hb.talk, .kbar-r .hb.stop { flex: 1 1 auto; min-width: 0; }
+.kbar-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; }
+.kbar .msg { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.25; }
+.kbar .msg.good { color: var(--txt); }
+.kbar .msg.a { color: var(--amb); }
+.kbar .msg.r { color: #ff98a6; }
+.kbar .msg.g { color: var(--grey); }
+.kbar .msg .spin { vertical-align: -1px; }
+
+.kpick { display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.kpick .pickbtn { min-height: 44px; flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 0.5rem; font-size: 0.875rem; }
+.kpick .pickbtn.ksend { border-color: #5be3a6; color: #5be3a6; background: rgba(48, 224, 142, 0.14); font-weight: 600; }
+.kpick .pickbtn.kcancel { border-color: var(--line2); color: var(--mut); }
+
+/* The message card: middle of the screen, never over the bar */
+.kpop { position: fixed; left: 0; right: 0; top: 4rem; bottom: 5.5rem; z-index: 40; display: flex; align-items: center;
+  justify-content: center; padding: 0.5rem 1.5rem; pointer-events: none; background: rgba(2, 6, 8, .55); }
+.kpop[hidden] { display: none; }
+.kpop-card { pointer-events: auto; width: 100%; max-width: 44rem; max-height: 100%; overflow: hidden; display: flex;
+  flex-direction: column; align-items: center; gap: 0.875rem; padding: 1.5rem 1.75rem; text-align: center;
+  background: #0b1518; border: 2px solid rgba(var(--line-rgb), .55); clip-path: none; }
+.kpop-card.a { border-color: var(--amb); }
+.kpop-card.r { border-color: #ff98a6; }
+.kpop-card.good { border-color: #5be3a6; }
+.kpop-heard { font: 500 1rem/1.3 var(--sans); color: var(--mut); }
+.kpop-text { font: 600 1.875rem/1.3 var(--sans); color: var(--txt); overflow-wrap: anywhere; }
+.kpop-card.r .kpop-text { color: #ff98a6; }
+.kpop-text .spin { vertical-align: -2px; }
+.kpop-card.long { gap: 0.625rem; padding: 1rem 1.25rem; }
+.kpop-card.long .kpop-text { font-size: 1.375rem; }
+.kpop .kpick { width: 100%; justify-content: center; gap: 0.75rem; }
+.kpop .kpick[hidden] { display: none; }
+.kpop .kpick .pickbtn { min-height: 64px; font-size: 1.125rem; max-width: 14rem; }
+
+.kbar .hb.talk { flex-shrink: 0; min-height: 64px; min-width: 8.75rem; padding: 0 1.125rem; font-size: 1.0625rem; font-weight: 600;
+  flex-direction: column; justify-content: center; gap: 0.3125rem; }
+.kbar .hb.talk .trow { display: inline-flex; align-items: center; gap: 0.4375rem; }
+.kbar .hb.talk .mic { width: 1.125rem; height: 1.125rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round; }
+.kbar .hb.talk .vbar { width: 100%; height: 4px; background: rgba(var(--line-rgb), .2); overflow: hidden; }
+.kbar .hb.talk .vfill { display: block; height: 100%; width: 0%; background: var(--now); transition: width 60ms linear; }
+.kbar .hb.talk.listening { --c: 200,243,246; color: #f4fbfc; background: rgba(var(--line-rgb), .24);
+  box-shadow: inset 0 0 0 1.5px var(--now), 0 0 14px rgba(200,243,246,.22); }
+.kbar .hb.vol { flex-shrink: 0; min-height: 64px; min-width: 3.25rem; padding: 0 0.375rem; justify-content: center; font-weight: 600; }
+.kbar .hb.vol[hidden], .kbar .hb.talk[hidden] { display: none; }
+
+.kbar .hb.stop { flex-shrink: 0; min-height: 64px; }
+
+/* Touch: a pressed button answers at once; no hover-only state */
+.hb:active { background: rgba(var(--c), .2); }
+.hb.stop:active { background: rgba(var(--red-rgb), 1); box-shadow: inset 0 0 0 2px #fff; }
+
+
+/* Learned: the report picks in place of the tiles (demo day). STOP ALL stays in the bar. */
+
+/* Tier 2 status pill on a tile */
+.ktile .kt2 {
+  font-size: 0.68rem; padding: 0.1rem 0.32rem; border: 1px solid rgba(91,227,166,.5);
+  color: #5be3a6; white-space: nowrap;
+}
+.ktile .kt2.act { border-color: rgba(var(--amb-rgb), .7); color: var(--amb); }
+
+/* Tile LED strip & tap affordance */
+.ktile { cursor: pointer; }
+.ktile .kled { padding: 0 0.75rem; margin-top: 0.15rem; }
+.ktile .kled .ledbar { width: 100%; }
+.ktile .ktap { font: 500 0.75rem var(--sans); color: var(--now); opacity: .78; margin-right: 0.25rem; }
+
+/* Per-FrED touchscreen control sheet (fits 800x480 between header and STOP ALL bar) */
+.kgrid.kctrl-mode { display: block; padding: 0.35rem 0.5rem; }
+.kctrl { display: flex; flex-direction: column; gap: 0.35rem; height: 100%; min-height: 0; }
+.kctrl-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; min-height: 44px; }
+.kctrl-back { min-height: 42px; padding: 0 0.7rem; font-size: 0.875rem; flex-shrink: 0; }
+.kctrl-id { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.95rem; flex-shrink: 0; }
+.kctrl-led-grp { display: inline-flex; align-items: center; gap: 0.35rem; }
+.kctrl-st { font: 600 0.72rem var(--mono); padding: 0.12rem 0.35rem; border: 1px solid var(--line2); color: var(--mut); }
+.kctrl-st.st-running { border-color: #5be3a6; color: #5be3a6; }
+.kctrl-st.st-tripped { border-color: var(--red); color: #ff98a6; }
+.kctrl-st.st-armed { border-color: var(--sleep); color: var(--sleep); }
+.kctrl-live { margin-left: auto; display: inline-flex; gap: 0.55rem; font-size: 0.85rem; color: var(--txt); flex-shrink: 0; }
+.kctrl-temp { font: 700 2.25rem/1 var(--mono); letter-spacing: -.02em; white-space: nowrap; }
+.kctrl-live { align-items: center; }
+.kctrl-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr); gap: 0.5rem; flex: 1; min-height: 0; }
+.kctrl-col { display: flex; flex-direction: column; gap: 0.2rem; min-height: 0;
+  background: rgba(8, 18, 24, 0.78); border: 1px solid var(--line); padding: 0.3rem 0.55rem; }
+.kctrl-row { display: grid; grid-template-columns: 4.5rem 6rem 44px minmax(0, 1fr) 44px; align-items: center; gap: 0.3rem; }
+.kctrl-name { font: 500 0.82rem var(--sans); color: var(--mut); }
+.hb.kctrl-dir { flex-direction: column; justify-content: center; gap: 0.1rem; min-height: 44px; min-width: 0; padding: 0;
+  font: 500 0.78rem/1.1 var(--sans); color: var(--mut); }
+.hb.kctrl-dir small { font: 0.68rem/1 var(--mono); color: var(--dim); }
+.hb.kctrl-dir.flipped small { color: var(--txt); }
+.kctrl-val { text-align: center; font: 600 0.95rem var(--mono); color: var(--txt); }
+.kctrl-row.isoff .kctrl-val { color: var(--dim); }
+.kctrl-row.changed .kctrl-val { color: var(--amb); }
+.kctrl-step { min-height: 44px; width: 44px; padding: 0; justify-content: center; font: 600 1.1rem var(--mono); }
+.kctrl-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.hb.kctrl-swbtn { min-height: 44px; min-width: 0; padding: 0; justify-content: center; font: 600 0.85rem var(--sans); }
+.hb.kctrl-swbtn.sel-on { color: #5be3a6; background: rgba(48, 224, 142, .18); box-shadow: inset 0 0 0 2px #5be3a6; }
+.hb.kctrl-swbtn.sel-off { color: var(--txt); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px var(--mut); }
+.hb.kctrl-swbtn.sel-on:disabled { opacity: 1; }
+.kctrl-sendbar { display: flex; gap: 0.35rem; margin-top: auto; }
+.kctrl-sendbar .hb { flex: 1; min-height: 38px; justify-content: center; font-size: 0.85rem; }
+.kctrl-acts { justify-content: flex-start; gap: 0.38rem; }
+.kctrl-big { min-height: 46px; justify-content: center; font-size: 0.95rem; font-weight: 600; }
+.kctrl-start { flex-direction: column; justify-content: center; gap: 0.3rem; min-height: 56px; }
+.kctrl-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 8rem; height: 5px; }
+.kctrl-bar i { background: rgba(255, 255, 255, .18); }
+.kctrl-bar.half i:first-child, .kctrl-bar.full i { background: currentColor; }
+.hb.kctrl-start.is-armed { --c: var(--sleep-rgb); color: #f4e9ff; background: rgba(var(--sleep-rgb), .3);
+  box-shadow: inset 0 0 0 2px var(--sleep); }
+.hb.kctrl-start.is-running:disabled { opacity: 1; color: #5be3a6; background: rgba(48, 224, 142, .12);
+  box-shadow: inset 0 0 0 1px rgba(48, 224, 142, .55); }
+.kctrl-start.pulsing { animation: kctrlPulse 1s linear infinite; }
+@keyframes kctrlPulse {
+  0%, 100% { background: rgba(var(--sleep-rgb), .2); box-shadow: inset 0 0 0 2px rgba(var(--sleep-rgb), .55); }
+  50% { background: rgba(var(--sleep-rgb), .75); box-shadow: inset 0 0 0 2px #fff; }
+}
+.ph1 { animation-delay: -.1s !important; } .ph2 { animation-delay: -.2s !important; } .ph3 { animation-delay: -.3s !important; }
+.ph4 { animation-delay: -.4s !important; } .ph5 { animation-delay: -.5s !important; } .ph6 { animation-delay: -.6s !important; }
+.ph7 { animation-delay: -.7s !important; } .ph8 { animation-delay: -.8s !important; } .ph9 { animation-delay: -.9s !important; }
+.kctrl-t2 { min-height: 42px; justify-content: center; font-size: 0.88rem; }
+.kctrl-t2.on { border-color: #5be3a6; color: #5be3a6; background: rgba(48, 224, 142, 0.14); }
+.kctrl-alert { padding: 0.35rem 0.5rem; font: 600 0.82rem var(--sans); border: 1px solid var(--line2); }
+.kctrl-alert.r { border-color: var(--red); color: #ff98a6; background: rgba(var(--red-rgb), .12); }
+.kctrl-alert.v { border-color: var(--sleep); color: #d6a8ff; background: rgba(var(--sleep-rgb), .14); }
+.kctrl-alert.ok { border-color: rgba(48, 224, 142, .55); color: #5be3a6; }
+.kctrl-note { margin-top: auto; font: 0.76rem var(--mono); color: var(--dim); }
+.kctrl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
+.kctrl-pair .kctrl-t2 { min-height: 44px; }
+.kctrl-t2.open { border-color: var(--lbl); background: rgba(var(--line-rgb), 0.16); }
+.klim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 0.6rem; }
+.kctrl-row.klim { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0.15rem; }
+.klim-mid { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.2; text-align: center; }
+.klim-bar .hb { min-height: 44px; padding: 0 0.3rem; }
+/* status button and its page: colour is the state, the words are on the button */
+.kctrl-ledbtn { background: none; border: 0; padding: 0; min-height: 44px; color: inherit; cursor: pointer; }
+.kctrl-acts .hb.kctrl-status { display: flex; justify-content: space-between; align-items: center; min-height: 44px; flex-shrink: 0; padding: 0 0.6rem; text-transform: none; letter-spacing: 0; }
+.kctrl-status.ok { border-color: rgba(48, 224, 142, .55); color: #5be3a6; }
+.kctrl-status.a, .kctrl-alert.a { border-color: var(--amb); color: var(--amb); background: rgba(var(--amb-rgb), .12); }
+.kctrl-status.r { border-color: var(--red); color: #ff98a6; background: rgba(var(--red-rgb), .12); }
+.kctrl-status.v { border-color: var(--sleep); color: #d6a8ff; background: rgba(var(--sleep-rgb), .14); }
+.kctrl-status span { color: var(--mut); font-weight: 400; }
+.kctrl-acts .hb.kctrl-trip { min-height: 44px; text-align: left; text-transform: none; letter-spacing: 0; }
+.kstat-now { display: flex; flex-direction: column; gap: 0.2rem; }
+.kstat-now span { font-weight: 400; color: var(--txt); }
+.kstat-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; align-items: center; }
+.kstat-bar .hb { min-height: 44px; }
+.kstat-mode { font: 0.76rem var(--mono); color: var(--dim); text-align: center; }
+.kstat-past { overflow-y: auto; min-height: 0; flex: 1; }
+.kstat-past p { display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.4rem; margin: 0; padding: 0.25rem 0; font-size: 0.78rem; border-top: 1px solid var(--line2); color: var(--mut); }
+.kstat-past p span:only-child { grid-column: 1 / -1; }
+.kctrl-empty { color: var(--dim); font-size: 0.85rem; padding: 0.75rem 0; }

@@ -1,0 +1,42 @@
+# fred-ask: keeps the advisor's question to the model open while fred-hub restarts (fleet/hub/ask_keeper.py).
+# Installed by deploy/deploy_fleet.sh to /etc/systemd/system/fred-ask.service. Listens on 127.0.0.1:9996 only.
+# Not restarted with the hub on purpose: restarting it drops the question it is holding.
+
+[Unit]
+Description=FrED advisor question keeper
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=fred-hub
+Group=fred-hub
+EnvironmentFile=-/etc/fred-fleet/hub.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStart=/usr/bin/python3 -m fleet.hub.ask_keeper
+Restart=always
+RestartSec=3
+StateDirectory=fred-ask
+StateDirectoryMode=0750
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+MemoryMax=100M
+
+[Install]
+WantedBy=multi-user.target

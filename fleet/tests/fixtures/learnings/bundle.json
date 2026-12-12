@@ -1,0 +1,2127 @@
+{
+ "built": "2026-12-04T14:30:00",
+ "findings": [
+  {
+   "id": "L-001",
+   "group": "models",
+   "kind": "measured",
+   "title": "Decision tree on the FrED action set",
+   "value": "46 of 50",
+   "method": "Simulated",
+   "claim": "Decision tree: 46 of 50 on the FrED action set; Qwen3.5 27B 45; best Pi-sized model 29",
+   "date": "2026-12-04 10:36",
+   "date_label": "4 Dec 10:36",
+   "status": "current",
+   "tags": [],
+   "report": "rationale",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "the answer-key council, with Hung's answers",
+   "why": "Key v2: the council and Hung's answers re-keyed 7 healthy-machine questions",
+   "note": "Simulated answer key and simulated training data; not measured on a FrED.",
+   "replaced_by": "",
+   "thread": {
+    "title": "LLMs That Fit on Raspberry Pi",
+    "date": "3–4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "COMPARISON.md",
+     "path": "fred-llm/tree-baseline/COMPARISON.md",
+     "where": "copy",
+     "file": "COMPARISON.md"
+    },
+    {
+     "label": "predictions_v2.csv (the data)",
+     "path": "fred-llm/tree-baseline/predictions_v2.csv",
+     "where": "jarvis"
+    },
+    {
+     "label": "PR #11, branch hung/tier2-tree",
+     "path": "tier2/tree_baseline/",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/tier2/tree_baseline/"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-04 03:11",
+     "date_label": "4 Dec 03:11",
+     "value": "47 of 50",
+     "method": "Simulated",
+     "why": "first answer key (the helper model's)"
+    }
+   ],
+   "body": "",
+   "chart": {
+    "caption": "Simulated answer key v2, 50 questions. Drawn from tree-baseline/COMPARISON.md.",
+    "unit": " of 50",
+    "max": 50,
+    "bars": [
+     [
+      "Decision tree (depth 8)",
+      46,
+      "hi"
+     ],
+     [
+      "Qwen3.5 27B, 4-bit",
+      45
+     ],
+     [
+      "Qwen3.5 0.8B, 4-bit",
+      29
+     ],
+     [
+      "Olmicro 2.7B",
+      26
+     ],
+     [
+      "Qwen3.5 9B, 4-bit",
+      23
+     ],
+     [
+      "Always \"hold and call\"",
+      20,
+      "base"
+     ]
+    ]
+   },
+   "checksum": "4d36e7b6e7a5"
+  },
+  {
+   "id": "L-002",
+   "group": "models",
+   "kind": "measured",
+   "title": "Only the 27B beats 'always call'",
+   "value": "90% vs 40%",
+   "method": "Simulated",
+   "claim": "Only Qwen3.5 27B (4-bit) clears the 'always call a person' baseline: 90% vs 40%",
+   "date": "2026-12-04 08:17",
+   "date_label": "4 Dec 08:17",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Re-scored on key v2",
+   "note": "Scored on jarvis; the FrED key is simulator-and-physics reasoning.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Olmicro Models: Practical Uses",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "olmicro/results/REPORT.md",
+     "path": "fred-llm/olmicro/results/REPORT.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-04 08:12",
+     "date_label": "4 Dec 08:12",
+     "value": "92% vs 44% (key v1)",
+     "method": "Simulated",
+     "why": "first answer key"
+    }
+   ],
+   "body": "",
+   "checksum": "5c4ed339491a"
+  },
+  {
+   "id": "L-003",
+   "group": "models",
+   "kind": "measured",
+   "title": "Overheats the models wouldn't stop",
+   "value": "2 of 2",
+   "method": "Simulated",
+   "claim": "On both hidden-overheat questions the 27B and 9B chose 'call a person' instead of stop",
+   "date": "2026-12-04 10:31",
+   "date_label": "4 Dec 10:31",
+   "status": "current",
+   "tags": [],
+   "report": "rationale",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "So stop stays a fixed rule, never the model's choice.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Olmicro Models: Practical Uses",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "REPORT.md, finding 3",
+     "path": "fred-llm/olmicro/results/REPORT.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "sim/safety_rules.py (uncommitted)",
+     "path": "main checkout: sim/safety_rules.py",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "6f0c19d75e5e"
+  },
+  {
+   "id": "L-004",
+   "group": "models",
+   "kind": "measured",
+   "title": "GPQA, Qwen 9B: 4-bit vs 8-bit",
+   "value": "71.7% vs 74.2%",
+   "method": "jarvis",
+   "claim": "GPQA, 9B thinking off: 4-bit 71.7%, 8-bit 74.2% (not a clear loss), but 35% longer answers",
+   "date": "2026-12-04 08:12",
+   "date_label": "4 Dec 08:12",
+   "status": "current",
+   "tags": [],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Measured, 198 questions each",
+   "note": "Scores only; the GPQA questions are never shown.",
+   "replaced_by": "",
+   "thread": {
+    "title": "LLMs That Fit on Raspberry Pi",
+    "date": "3–4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "q9b/RESULTS.md §2",
+     "path": "fred-llm/q9b/RESULTS.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 20:23",
+     "date_label": "3 Dec 20:23",
+     "value": "73–76% (estimate)",
+     "method": "Calculated",
+     "why": "model table, 'as it would run'"
+    }
+   ],
+   "body": "",
+   "checksum": "d706ec275074"
+  },
+  {
+   "id": "L-005",
+   "group": "models",
+   "kind": "measured",
+   "title": "Voice commands: 27B with rules veto",
+   "value": "91%",
+   "method": "jarvis",
+   "claim": "On 112 new voice lines, rules alone got 79%; a 27B reader with a rules veto got 91%",
+   "date": "2026-12-04 10:10",
+   "date_label": "4 Dec 10:10",
+   "status": "current",
+   "tags": [
+    "voice"
+   ],
+   "report": "evidence",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Nothing small enough for host-pi passed 52%.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "MODEL-RANKING.md",
+     "path": "worktree voice-mode: docs/design-memos/voice-mode/MODEL-RANKING.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "chart.html (needs its own colours first)",
+     "path": "fred-llm/voice-models/eval/chart.html",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "chart": {
+    "caption": "112 new voice lines, jarvis, 4 Dec. Drawn from MODEL-RANKING.md.",
+    "unit": "%",
+    "max": 100,
+    "bars": [
+     [
+      "Rules alone (running now)",
+      79,
+      "base"
+     ],
+     [
+      "Qwen3.5 27B + rules veto",
+      91,
+      "hi"
+     ],
+     [
+      "Gemma 4 26B-A4B + veto",
+      88
+     ],
+     [
+      "Best that fits host-pi",
+      52
+     ]
+    ]
+   },
+   "checksum": "cb91936c137d"
+  },
+  {
+   "id": "L-006",
+   "group": "models",
+   "kind": "dead end",
+   "title": "Million-parameter 'smart' models",
+   "value": "Dead end",
+   "method": "web",
+   "claim": "7M–27M 'smart' models only solve grid puzzles; models under 1B score at chance on GPQA",
+   "date": "2026-12-04 00:10",
+   "date_label": "4 Dec 00:10",
+   "status": "dead end",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "LLMs That Fit on Raspberry Pi",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "Tiny language models for Pi 4.md",
+     "path": "fred-llm/reports/Tiny language models for Pi 4.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "a0fb13e8b9c4"
+  },
+  {
+   "id": "L-007",
+   "group": "models",
+   "kind": "measured",
+   "title": "Voice test: Qwen 4B vs 9B",
+   "value": "74% vs 70.5%",
+   "method": "jarvis",
+   "claim": "Qwen's cards put the 4B behind the 9B on function calling; in our voice test the 4B won",
+   "date": "2026-12-04 10:10",
+   "date_label": "4 Dec 10:10",
+   "status": "current",
+   "tags": [
+    "function calling",
+    "voice"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Our own 112-line voice test",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "MODEL-RANKING.md",
+     "path": "worktree voice-mode: docs/design-memos/voice-mode/MODEL-RANKING.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-11-26",
+     "date_label": "26 Nov",
+     "value": "the 4B is close to the 9B",
+     "method": "web",
+     "why": "first read of the model cards"
+    },
+    {
+     "date": "2026-11-26",
+     "date_label": "26 Nov",
+     "value": "50.3 vs 66.1 (BFCL)",
+     "method": "web",
+     "why": "function-calling scores on the cards"
+    }
+   ],
+   "body": "",
+   "checksum": "8a35c4974d94"
+  },
+  {
+   "id": "L-008",
+   "group": "models",
+   "kind": "gotcha",
+   "title": "Qwen3.5 thinks unless told not to",
+   "value": "Trap",
+   "method": "jarvis",
+   "claim": "Qwen3.5 thinks by default and spent all 900 tokens on it; a no-thinking template fixes it",
+   "date": "2026-12-03 21:39",
+   "date_label": "3 Dec 21:39",
+   "status": "current",
+   "tags": [
+    "function calling"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "How Distributed Llama Parallelizes Work",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "PR #5, dllama patches",
+     "path": "llm/dllama-patches/",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/llm/dllama-patches/"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "2d7b2c5c5e18"
+  },
+  {
+   "id": "L-020",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "Qwen 9B on 4 Pis, best: 3 cores",
+   "value": "2.32 tokens/s",
+   "method": "Pi",
+   "claim": "Qwen3.5 9B on 4 Pis: 3 cores beat 4 at every clock; best 2.32 tokens/s at 1.6 GHz",
+   "date": "2026-12-04 10:44",
+   "date_label": "4 Dec 10:44",
+   "status": "current",
+   "tags": [],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "Hung, 10:17: \"but the table says 3 cores at 1500 wrote the most words?\"",
+   "why": "dllama's timer missed 30–110 ms a token; by wall clock 3 cores win",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Raspberry Pi GPU Availability Question",
+    "date": "3–4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "thread-results.md",
+     "path": "fred-llm/q9b/pi-results/threads-20261203-2311-r234/thread-results.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "clock results.md (its Correction section)",
+     "path": "fred-llm/q9b/pi-results/clock-20261204/results.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "q9b/RESULTS.md",
+     "path": "fred-llm/q9b/RESULTS.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 20:23",
+     "date_label": "3 Dec 20:23",
+     "value": "about 1.5 words/s",
+     "method": "Calculated",
+     "why": "model table estimate"
+    },
+    {
+     "date": "2026-12-03 22:23",
+     "date_label": "3 Dec 22:23",
+     "value": "1.77–2.12 tokens/s",
+     "method": "Pi",
+     "why": "first run, 4 threads"
+    },
+    {
+     "date": "2026-12-03 23:11",
+     "date_label": "3 Dec 23:11",
+     "value": "2.33 at 3 threads",
+     "method": "Pi",
+     "why": "thread-count test"
+    },
+    {
+     "date": "2026-12-04 06:41",
+     "date_label": "4 Dec 06:41",
+     "value": "2.54 at 4 cores, 1.5 GHz",
+     "method": "Pi",
+     "why": "clock test, dllama's own timer"
+    }
+   ],
+   "body": "",
+   "chart": {
+    "caption": "Thread-count test, 3 Dec, 4 Pis, writing speed. Drawn from thread-results.md.",
+    "unit": " tokens/s",
+    "max": 2.6,
+    "bars": [
+     [
+      "1 thread",
+      1.24
+     ],
+     [
+      "2 threads",
+      2.16
+     ],
+     [
+      "3 threads",
+      2.33,
+      "hi"
+     ],
+     [
+      "4 threads",
+      2.21
+     ]
+    ],
+    "page_file": "thread-test.html"
+   },
+   "checksum": "c554db8f32bc"
+  },
+  {
+   "id": "L-021",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "9B after two exact code fixes",
+   "value": "2.67 tokens/s",
+   "method": "Pi",
+   "claim": "Rewriting the DeltaNet update plus a new kernel: 2.40 → 2.67 tokens/s, same text",
+   "date": "2026-12-04 11:46",
+   "date_label": "4 Dec 11:46",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "tested on the Pis, not in the live service",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi 4 CPU cores and memory",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cpu/NOTEBOOK.md 11:46",
+     "path": "fred-llm/cpu/NOTEBOOK.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "7555465c0b1a"
+  },
+  {
+   "id": "L-022",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "Swift 27B at 3.5 bits on 4 Pis",
+   "value": "1.13 tokens/s",
+   "method": "Pi",
+   "claim": "Swift 1.5 27B at 3.5 bits on 4 Pis: 0.81 tokens/s plain, 1.13 with 2 guesses ahead",
+   "date": "2026-12-04 08:18",
+   "date_label": "4 Dec 08:18",
+   "status": "current",
+   "tags": [],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Measured on the 4 Pis, isaac-pi as root",
+   "note": "Peak 3.08 GB per worker; baran-pi was left with 227 MB free.",
+   "replaced_by": "",
+   "thread": {
+    "title": "3.5-bit Qwen3.8-27B on 4 Pis",
+    "date": "3–4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "LLM_3BIT_PLAN.md §10 (uncommitted)",
+     "path": "worktree llm/dllama-3p5bit: docs/LLM_3BIT_PLAN.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-11-30",
+     "date_label": "30 Nov",
+     "value": "a 14B might just fit",
+     "method": "Calculated",
+     "why": "early ceiling"
+    },
+    {
+     "date": "2026-12-03 20:02",
+     "date_label": "3 Dec 20:02",
+     "value": "a 14B fits with the word-table patch",
+     "method": "jarvis",
+     "why": "patch tested"
+    },
+    {
+     "date": "2026-12-03",
+     "date_label": "3 Dec",
+     "value": "about 0.5 tokens/s",
+     "method": "Calculated",
+     "why": "estimate before the build"
+    }
+   ],
+   "body": "",
+   "checksum": "19af07af0f9f"
+  },
+  {
+   "id": "L-023",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "Root memory, word table left on disk",
+   "value": "151 MB",
+   "method": "jarvis",
+   "claim": "Keeping the word table on disk cut the root's memory from 745 to 151 MB, answers identical",
+   "date": "2026-12-03 20:02",
+   "date_label": "3 Dec 20:02",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi Cluster LLM Split and RAM Budget",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "PR #5, dllama patches",
+     "path": "llm/dllama-patches/",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/llm/dllama-patches/"
+    },
+    {
+     "label": "q9b/RESULTS.md §1 (a real Pi kept 2.2 GB free)",
+     "path": "fred-llm/q9b/RESULTS.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "1e9aa992f286"
+  },
+  {
+   "id": "L-024",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "Agent's first reply, saved opening",
+   "value": "36 s",
+   "method": "Pi",
+   "claim": "Saved agent opening: first reply in 36 s instead of 11.6 min; whole task 962 → 298 s",
+   "date": "2026-12-04 08:24",
+   "date_label": "4 Dec 08:24",
+   "status": "current",
+   "tags": [
+    "function calling"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Those lines moved to a second message",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi Cluster LLM Split and RAM Budget",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "PR #9, prefix cache",
+     "path": "llm/",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/llm/"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-04 01:28",
+     "date_label": "4 Dec 01:28",
+     "value": "first reply after 682 s",
+     "method": "Pi",
+     "why": "no saved state"
+    },
+    {
+     "date": "2026-12-04",
+     "date_label": "4 Dec",
+     "value": "no gain at first",
+     "method": "Pi",
+     "why": "date and folder lines changed the opening each time"
+    }
+   ],
+   "body": "",
+   "checksum": "9e618f4ebdb8"
+  },
+  {
+   "id": "L-025",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "Wait for the first word, long prompt",
+   "value": "3.8 min",
+   "method": "Pi",
+   "claim": "A 920-token prompt now waits 3.8 min for the first word (6.1 before the fixes), same text",
+   "date": "2026-12-04 11:10",
+   "date_label": "4 Dec 11:10",
+   "status": "current",
+   "tags": [],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Two exact prompt-reading fixes",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi 4 CPU cores and memory",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cpu/NOTEBOOK.md 10:35, 11:10",
+     "path": "fred-llm/cpu/NOTEBOOK.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "q9b/RESULTS.md §1",
+     "path": "fred-llm/q9b/RESULTS.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 22:23",
+     "date_label": "3 Dec 22:23",
+     "value": "6.3 min",
+     "method": "Pi",
+     "why": "first 4-Pi run, 4 threads"
+    }
+   ],
+   "body": "",
+   "checksum": "17de119462dc"
+  },
+  {
+   "id": "L-026",
+   "group": "cluster",
+   "kind": "measured",
+   "title": "Speed-up from guessing tokens ahead",
+   "value": "1.40×",
+   "method": "Pi",
+   "claim": "Guessing 2 tokens ahead made the 27B 1.40× faster; 3 guesses cost more than they save",
+   "date": "2026-12-04 08:18",
+   "date_label": "4 Dec 08:18",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "Hung: \"if our output is only 1 tk per s\"",
+   "why": "Measured on the Pis",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "3.5-bit Qwen3.8-27B on 4 Pis",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "LLM_3BIT_PLAN.md §9–10 (uncommitted)",
+     "path": "worktree llm/dllama-3p5bit: docs/LLM_3BIT_PLAN.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-04 00:10",
+     "date_label": "4 Dec 00:10",
+     "value": "slowed 3 of 5 set-ups",
+     "method": "web",
+     "why": "tiny-models report: not worth it"
+    }
+   ],
+   "body": "",
+   "checksum": "477a52bc1bba"
+  },
+  {
+   "id": "L-027",
+   "group": "cluster",
+   "kind": "decision",
+   "title": "Every Pi computes every layer",
+   "value": "Decided",
+   "method": "Decided",
+   "claim": "distributed-llama splits every layer across the 4 Pis; Hung declined a layer-split test",
+   "date": "2026-12-03 20:27",
+   "date_label": "3 Dec 20:27",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Estimate, not measured: about 0.6 s per word this way against about 2 s with a layer split, for a 14B.",
+   "replaced_by": "",
+   "thread": {
+    "title": "How Distributed Llama Parallelizes Work",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "How Distributed Llama Parallelizes Work",
+     "path": "chat, 3 Dec 20:17–20:27",
+     "where": "thread"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "60fc96398de6"
+  },
+  {
+   "id": "L-040",
+   "group": "proc",
+   "kind": "measured",
+   "title": "Memory read speed, any core count",
+   "value": "4.1 GB/s",
+   "method": "Pi",
+   "claim": "A Pi 4 reads memory at about 4.1 GB/s whether 1 or 4 cores read; prefetch doesn't help",
+   "date": "2026-12-04 07:05",
+   "date_label": "4 Dec 07:05",
+   "status": "current",
+   "tags": [
+    "processors"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Pure-read test",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi 4 CPU cores and memory",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cpu/NOTEBOOK.md 07:05",
+     "path": "fred-llm/cpu/NOTEBOOK.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 22:29",
+     "date_label": "3 Dec 22:29",
+     "value": "one core 40% faster than four",
+     "method": "Pi",
+     "why": "STREAM copy test (read plus write)"
+    }
+   ],
+   "body": "",
+   "checksum": "c5128da31196"
+  },
+  {
+   "id": "L-041",
+   "group": "proc",
+   "kind": "measured",
+   "title": "Weights each Pi reads per token",
+   "value": "1.12 GB",
+   "method": "Calculated",
+   "claim": "Each Pi reads 1.12 GB of weights per token; the 4 GB word table stays on disk",
+   "date": "2026-12-04 00:20",
+   "date_label": "4 Dec 00:20",
+   "status": "current",
+   "tags": [
+    "processors"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "the CPU thread's notebook (a council brief kept the old number for a round)",
+   "why": "Matches the measured 1.2–1.3 GB per worker",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi 4 CPU cores and memory",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cpu/NOTEBOOK.md 00:20",
+     "path": "fred-llm/cpu/NOTEBOOK.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "thread-results.md",
+     "path": "fred-llm/q9b/pi-results/threads-20261203-2311-r234/thread-results.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 22:29",
+     "date_label": "3 Dec 22:29",
+     "value": "about 2.1 GB",
+     "method": "Calculated",
+     "why": "counted the word table, which stays on disk"
+    }
+   ],
+   "body": "",
+   "checksum": "544d6b179ef0"
+  },
+  {
+   "id": "L-042",
+   "group": "proc",
+   "kind": "measured",
+   "title": "Speed lost to heat",
+   "value": "8–9%",
+   "method": "Pi",
+   "claim": "Heat costs 8–9% of compute; a 1.4–1.6 GHz cap stops throttling with no speed loss",
+   "date": "2026-12-04 06:41",
+   "date_label": "4 Dec 06:41",
+   "status": "current",
+   "tags": [
+    "processors"
+   ],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Per-token timing and the clock-step test",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Raspberry Pi GPU Availability Question",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cpu/NOTEBOOK.md",
+     "path": "fred-llm/cpu/NOTEBOOK.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "clock results.md",
+     "path": "fred-llm/q9b/pi-results/clock-20261204/results.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 22:37",
+     "date_label": "3 Dec 22:37",
+     "value": "about 25%; fans buy 25–30%",
+     "method": "Calculated",
+     "why": "first guess, in chat"
+    }
+   ],
+   "body": "",
+   "checksum": "87feddf715c0"
+  },
+  {
+   "id": "L-043",
+   "group": "proc",
+   "kind": "measured",
+   "title": "GPU and CPU reading together",
+   "value": "6.34 GB/s",
+   "method": "Pi",
+   "claim": "On hung-pi the GPU reads 5.24 GB/s alone; CPU and GPU together 6.34 vs 4.11 for the CPU",
+   "date": "2026-12-04 09:39",
+   "date_label": "4 Dec 09:39",
+   "status": "current",
+   "tags": [
+    "processors"
+   ],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Measured on hung-pi",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi 4 GPU (V3D) for distributed-llama math",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "gpu/BENCHMARKS.md §1",
+     "path": "fred-llm/gpu/BENCHMARKS.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 22:18",
+     "date_label": "3 Dec 22:18",
+     "value": "the GPU hits the same ceiling",
+     "method": "Calculated",
+     "why": "first answer, in chat"
+    }
+   ],
+   "body": "",
+   "chart": {
+    "caption": "hung-pi, 4 Dec, reading memory. Drawn from gpu/BENCHMARKS.md §1.",
+    "unit": " GB/s",
+    "max": 7,
+    "bars": [
+     [
+      "CPU alone",
+      4.11,
+      "base"
+     ],
+     [
+      "GPU alone",
+      5.24
+     ],
+     [
+      "CPU and GPU together",
+      6.34,
+      "hi"
+     ]
+    ]
+   },
+   "checksum": "ff04567635de"
+  },
+  {
+   "id": "L-044",
+   "group": "proc",
+   "kind": "dead end",
+   "title": "Piper speech maths on the Pi GPU",
+   "value": "Dead end",
+   "method": "Pi",
+   "claim": "Piper's heaviest layers run at 1.4–1.7 GFLOPS on the GPU vs 23–29 on 4 CPU cores",
+   "date": "2026-12-04 11:15",
+   "date_label": "4 Dec 11:15",
+   "status": "dead end",
+   "tags": [
+    "processors",
+    "voice"
+   ],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Distributed Llama Harness on Pi Nodes",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "piper-gpu-math/MATH.md",
+     "path": "fred-llm/piper-gpu-math/MATH.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "dc5e8a3acce3"
+  },
+  {
+   "id": "L-045",
+   "group": "proc",
+   "kind": "gotcha",
+   "title": "GPU driver refuses our matmul shaders",
+   "value": "Open",
+   "method": "Pi",
+   "claim": "On the Pi the GPU driver won't compile dllama's matmul shaders; a redesigned one is queued",
+   "date": "2026-12-04 11:00",
+   "date_label": "4 Dec 11:00",
+   "status": "open",
+   "tags": [
+    "processors"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Pi 4 GPU (V3D) for distributed-llama math",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "gpu/NOTEBOOK.md",
+     "path": "fred-llm/gpu/NOTEBOOK.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "gpu/BENCHMARKS.md §4",
+     "path": "fred-llm/gpu/BENCHMARKS.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "d7a93091ea52"
+  },
+  {
+   "id": "L-046",
+   "group": "proc",
+   "kind": "measured",
+   "title": "Hottest Pi running the model nonstop",
+   "value": "84.2 °C",
+   "method": "Pi",
+   "claim": "Running the 9B nonstop, hung-pi peaked at 84.2 °C and throttled in 45% of samples",
+   "date": "2026-12-03 23:11",
+   "date_label": "3 Dec 23:11",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Free stopgap: 2 threads instead of 3 was 7% slower and never throttled.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Cooling for the FrED Pis",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cooling-options-20261204.md",
+     "path": "fred-llm/cooling/cooling-options-20261204.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "b451bed707f2"
+  },
+  {
+   "id": "L-047",
+   "group": "proc",
+   "kind": "measured",
+   "title": "hung-pi idle temperature, any role",
+   "value": "55 °C",
+   "method": "Pi",
+   "claim": "hung-pi idles at 55 °C vs yoon-pi's 39 °C and stays hottest as root or as worker",
+   "date": "2026-12-04 01:20",
+   "date_label": "4 Dec 01:20",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Raspberry Pi GPU Availability Question",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "rootswap results.md",
+     "path": "fred-llm/q9b/pi-results/rootswap-20261204/results.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "91e7761255f5"
+  },
+  {
+   "id": "L-048",
+   "group": "proc",
+   "kind": "gotcha",
+   "title": "Header fans don't fit under the board",
+   "value": "Trap",
+   "method": "real FrED",
+   "claim": "The FrED board covers the Pi's header: fans go beside it, and GPIO15 is the only free pin",
+   "date": "2026-12-04",
+   "date_label": "4 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Cooling for the FrED Pis",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "cooling-options-20261204.md",
+     "path": "fred-llm/cooling/cooling-options-20261204.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "bc0581b4aa60"
+  },
+  {
+   "id": "L-060",
+   "group": "fred",
+   "kind": "gotcha",
+   "title": "What a shorted thermistor reads",
+   "value": "0 °C",
+   "method": "Pi",
+   "claim": "A shorted thermistor reads 0 °C in the stock code, which then drives the heater full on",
+   "date": "2026-12-02",
+   "date_label": "2 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "rationale",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "the lead's check of the library on the Pi",
+   "why": "The Pi's ADC library returns exactly 3.3 V at full scale",
+   "note": "From the code and the Pi's library; not yet tested with a real short.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Hack a Fred Chat: Lights and Voice Mode",
+    "date": "2 Dec"
+   },
+   "evidence": [
+    {
+     "label": "failure-analysis LEDGER.md, check C1",
+     "path": "docs/design-memos/failure-analysis/LEDGER.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/design-memos/failure-analysis/LEDGER.md"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-02",
+     "date_label": "2 Dec",
+     "value": "fails safe (reads hot)",
+     "method": "Calculated",
+     "why": "both designers, from memory"
+    }
+   ],
+   "body": "",
+   "checksum": "18ed47ecbd60"
+  },
+  {
+   "id": "L-061",
+   "group": "fred",
+   "kind": "measured",
+   "title": "Peak if the heater loop starts late",
+   "value": "148 °C",
+   "method": "Simulated",
+   "claim": "A heater loop started 20 min late peaks near 148 °C on a 95 °C setpoint",
+   "date": "2026-12-02",
+   "date_label": "2 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "rationale",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Interim rule: start the heater within about a minute of opening the app; the 12 V switch stops it.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Hack a Fred Chat: Lights and Voice Mode",
+    "date": "2–3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "failure-analysis SYNTHESIS.md §5",
+     "path": "docs/design-memos/failure-analysis/SYNTHESIS.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/design-memos/failure-analysis/SYNTHESIS.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "acbfef47a4ac"
+  },
+  {
+   "id": "L-062",
+   "group": "fred",
+   "kind": "measured",
+   "title": "Heater model error on real FrED logs",
+   "value": "1.5–3.5 °C",
+   "method": "Calculated",
+   "claim": "With radiation and convection losses the heater model fits real logs within 1.5–3.5 °C",
+   "date": "2026-12-02",
+   "date_label": "2 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "evidence",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Added a radiation and natural-convection term",
+   "note": "Fitted to MIT 2.854 lab logs with the motors off; the fiber side is still guesses.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Hack a Fred Chat: Lights and Voice Mode",
+    "date": "2 Dec"
+   },
+   "evidence": [
+    {
+     "label": "sim/README.md",
+     "path": "sim/README.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/sim/README.md"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-02",
+     "date_label": "2 Dec",
+     "value": "held-out log missed by 9 °C",
+     "method": "Calculated",
+     "why": "simple proportional loss"
+    }
+   ],
+   "body": "",
+   "checksum": "c007611e5e63"
+  },
+  {
+   "id": "L-063",
+   "group": "fred",
+   "kind": "measured",
+   "title": "Fiber thinning from spool buildup",
+   "value": "3–8%",
+   "method": "Simulated",
+   "claim": "On a healthy machine spool buildup thins the fiber 3–8% in the 5-minute scored window",
+   "date": "2026-12-03",
+   "date_label": "3 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "evidence",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "It sets the run design: 8-minute runs on an empty spool, 5 paired repeats.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Hack a Fred Chat: Lights and Voice Mode",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "failure-analysis AGREEMENT.md",
+     "path": "docs/design-memos/failure-analysis/AGREEMENT.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/design-memos/failure-analysis/AGREEMENT.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "b1dcf74cb57e"
+  },
+  {
+   "id": "L-064",
+   "group": "fred",
+   "kind": "measured",
+   "title": "Overheats caught by thermistor rules",
+   "value": "20 of 20",
+   "method": "Simulated",
+   "claim": "Three fixed thermistor rules caught both overheats on 20 of 20 simulated machines",
+   "date": "2026-12-04 10:57",
+   "date_label": "4 Dec 10:57",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Partly circular: the rules use the same heater model as the simulator.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Olmicro Models: Practical Uses",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "sim/safety_rules.py (uncommitted)",
+     "path": "main checkout: sim/safety_rules.py",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "56ddf9746ac9"
+  },
+  {
+   "id": "L-065",
+   "group": "fred",
+   "kind": "open question",
+   "title": "Where the fiber freezes, fans off",
+   "value": "12–67 mm",
+   "method": "Calculated",
+   "claim": "With fans off the fiber should freeze 12–67 mm below the nozzle, above the 185 mm pulley",
+   "date": "2026-12-04",
+   "date_label": "4 Dec",
+   "status": "open",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Open: test 2 (fans 0% vs 50%) needs someone at the machine.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Fiber Cooling Fan Test and Heat Math",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "fan-cooling.md (branch hung/pi-cooling-bom)",
+     "path": "docs/experiments/fan-cooling.md",
+     "where": "jarvis"
+    },
+    {
+     "label": "sim/fiber_cooling.py",
+     "path": "sim/fiber_cooling.py",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "81a1fb0ab15d"
+  },
+  {
+   "id": "L-066",
+   "group": "fred",
+   "kind": "open question",
+   "title": "Heater pin with no app: low or high?",
+   "value": "Open",
+   "method": "Pi",
+   "claim": "Heater pin reads low with no app on 3 Pis, yet floats high after a crash; not metered",
+   "date": "2026-12-03",
+   "date_label": "3 Dec",
+   "status": "open",
+   "tags": [
+    "headless"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "FrED team website, dashboard & unified control interface",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "docs/TODO.md",
+     "path": "docs/TODO.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/TODO.md"
+    },
+    {
+     "label": "fleet/README.md",
+     "path": "fleet/README.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/fleet/README.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "7efbace373f0"
+  },
+  {
+   "id": "L-067",
+   "group": "fred",
+   "kind": "gotcha",
+   "title": "Stock diameter code on OpenCV 5",
+   "value": "Trap",
+   "method": "jarvis",
+   "claim": "OpenCV 5's HoughLinesP returns a different shape, so the stock diameter code crashes",
+   "date": "2026-12-04 03:15",
+   "date_label": "4 Dec 03:15",
+   "status": "current",
+   "tags": [
+    "headless"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Distributed Llama Harness on Pi Nodes",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "failure modes, row S14 (branch hung/headless-fred-design)",
+     "path": "docs/fmea/failure_modes.csv",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "8bfaf0ba1511"
+  },
+  {
+   "id": "L-068",
+   "group": "fred",
+   "kind": "measured",
+   "title": "host-pi load, vision for four cameras",
+   "value": "9%",
+   "method": "Pi",
+   "claim": "Stock diameter vision on host-pi: 8 ms a frame; 4 cameras at 2 frames/s use 9% of it",
+   "date": "2026-12-04 03:15",
+   "date_label": "4 Dec 03:15",
+   "status": "current",
+   "tags": [
+    "headless"
+   ],
+   "report": "",
+   "state": "made-up frames, not real cameras yet",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Distributed Llama Harness on Pi Nodes",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "HEADLESS_FRED.md, PR #6",
+     "path": "docs/HEADLESS_FRED.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/HEADLESS_FRED.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "be519ce6f851"
+  },
+  {
+   "id": "L-080",
+   "group": "voice",
+   "kind": "measured",
+   "title": "Speech to text on host-pi, live",
+   "value": "4.0 s",
+   "method": "Pi",
+   "claim": "Live on host-pi: speech to text in 4.0 s per command, spoken reply in 0.9 s",
+   "date": "2026-12-04 04:19",
+   "date_label": "4 Dec 04:19",
+   "status": "current",
+   "tags": [
+    "voice"
+   ],
+   "report": "data",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "the lead's warm runs between council rounds",
+   "why": "Measured live after the deploy",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "voice-mode REPORT.md",
+     "path": "docs/design-memos/voice-mode/REPORT.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/design-memos/voice-mode/REPORT.md"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-04 01:45",
+     "date_label": "4 Dec 01:45",
+     "value": "19.3 s for 11 s of audio",
+     "method": "Pi",
+     "why": "model loading included"
+    },
+    {
+     "date": "2026-12-04 03:00",
+     "date_label": "4 Dec 03:00",
+     "value": "2.9 s per 2 s command",
+     "method": "Pi",
+     "why": "model kept loaded"
+    }
+   ],
+   "body": "",
+   "checksum": "748d0b445401"
+  },
+  {
+   "id": "L-081",
+   "group": "voice",
+   "kind": "gotcha",
+   "title": "Whisper audio window that stays steady",
+   "value": "≥ 320",
+   "method": "Pi",
+   "claim": "At audio window 256 clips retried for 20 s and 224 timed out; 320 and 384 were steady",
+   "date": "2026-12-04 04:10",
+   "date_label": "4 Dec 04:10",
+   "status": "current",
+   "tags": [
+    "voice"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Loops and time-outs on host-pi",
+   "note": "Isaac's own setting from 2 Dec already used 384.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "voice-mode REPORT.md",
+     "path": "docs/design-memos/voice-mode/REPORT.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/design-memos/voice-mode/REPORT.md"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-04 03:00",
+     "date_label": "4 Dec 03:00",
+     "value": "256 (from one run of 4 clips)",
+     "method": "Pi",
+     "why": "picked at the edge of a cliff"
+    }
+   ],
+   "body": "",
+   "checksum": "6c7dbfc27bcc"
+  },
+  {
+   "id": "L-082",
+   "group": "voice",
+   "kind": "gotcha",
+   "title": "Agent file leak: time until it fails",
+   "value": "1.5 h",
+   "method": "Pi",
+   "claim": "Each thermistor read leaked one file; after about 1.5 h the agents lost temperatures",
+   "date": "2026-12-04 04:15",
+   "date_label": "4 Dec 04:15",
+   "status": "current",
+   "tags": [
+    "ui"
+   ],
+   "report": "evidence",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Fixed and redeployed to the four FrEDs at 04:20.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "docs/TODO.md",
+     "path": "docs/TODO.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/TODO.md"
+    },
+    {
+     "label": "voice-mode REPORT.md",
+     "path": "docs/design-memos/voice-mode/REPORT.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/design-memos/voice-mode/REPORT.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "80e981beef23"
+  },
+  {
+   "id": "L-083",
+   "group": "voice",
+   "kind": "dead end",
+   "title": "Needle as the voice command model",
+   "value": "Dead end",
+   "method": "jarvis",
+   "claim": "Needle 2 got 12 of 20 of our phrases and invented machines; Needle 3 scored 18% on 112",
+   "date": "2026-12-04 03:29",
+   "date_label": "4 Dec 03:29",
+   "status": "dead end",
+   "tags": [
+    "voice"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "Hung suggested trying it",
+   "why": "",
+   "note": "",
+   "replaced_by": "L-005",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "MODEL-RANKING.md",
+     "path": "worktree voice-mode: docs/design-memos/voice-mode/MODEL-RANKING.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "dd4681ce8476"
+  },
+  {
+   "id": "L-084",
+   "group": "voice",
+   "kind": "decision",
+   "title": "Voice control starts switched off",
+   "value": "Decided",
+   "method": "Decided",
+   "claim": "Voice control and start-by-voice start off; Stop, STOP ALL and status always work",
+   "date": "2026-12-04 03:02",
+   "date_label": "4 Dec 03:02",
+   "status": "current",
+   "tags": [
+    "voice",
+    "ui"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Hung asked for \"default off\".",
+   "replaced_by": "",
+   "thread": {
+    "title": "Build voice mode UI and Fred commands",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "docs/DECISIONS.md, 4 Dec row",
+     "path": "docs/DECISIONS.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/DECISIONS.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "f4832bdd8719"
+  },
+  {
+   "id": "L-085",
+   "group": "voice",
+   "kind": "measured",
+   "title": "Automatic code review of the site",
+   "value": "4 bugs",
+   "method": "jarvis",
+   "claim": "The automatic review found 4 real bugs, then a Stop/Start race; tests went 24 → 32",
+   "date": "2026-12-03",
+   "date_label": "3 Dec",
+   "status": "current",
+   "tags": [
+    "ui"
+   ],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "FrED team website, dashboard & unified control interface",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "fleet/tests/test_fleet.py",
+     "path": "fleet/tests/test_fleet.py",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/fleet/tests/test_fleet.py"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "772c8d4151e9"
+  },
+  {
+   "id": "L-100",
+   "group": "pis",
+   "kind": "gotcha",
+   "title": "Packets eduroam drops between Wi-Fi",
+   "value": "> 1,200 bytes",
+   "method": "Pi",
+   "claim": "eduroam drops packets over ~1,200 bytes between Wi-Fi devices; a 1,100 cap fixed it",
+   "date": "2026-12-03",
+   "date_label": "3 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Tailscale ping by size: 1,150 bytes OK, 1,250 lost",
+   "note": "Re-check after every Tailscale update.",
+   "replaced_by": "",
+   "thread": {
+    "title": "FrED team website, dashboard & unified control interface",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "fleet/README.md, troubleshooting",
+     "path": "fleet/README.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/fleet/README.md"
+    },
+    {
+     "label": "knowledge base entry",
+     "path": "Jarvis/knowledge/2026-12-03-eduroam-drops-large-packets.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03",
+     "date_label": "3 Dec",
+     "value": "the browser's secure DNS",
+     "method": "Calculated",
+     "why": "first guess; Chrome was already on OS default"
+    }
+   ],
+   "body": "",
+   "checksum": "6626f6fb0cb1"
+  },
+  {
+   "id": "L-101",
+   "group": "pis",
+   "kind": "gotcha",
+   "title": "Wired switch gives no addresses",
+   "value": "Trap",
+   "method": "Pi",
+   "claim": "The switch hands out no addresses, so each wired port cycled; fixed addresses stopped it",
+   "date": "2026-12-02",
+   "date_label": "2 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Wire Up and Connect Fred",
+    "date": "2 Dec"
+   },
+   "evidence": [
+    {
+     "label": "docs/WIRING.md",
+     "path": "docs/WIRING.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/WIRING.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "8e3edf19149c"
+  },
+  {
+   "id": "L-102",
+   "group": "pis",
+   "kind": "measured",
+   "title": "Stock FrED software on Trixie",
+   "value": "Works",
+   "method": "Pi",
+   "claim": "On Trixie (Python 3.13) RPi.GPIO 0.7.1 builds and every stock FrED library imports",
+   "date": "2026-12-01",
+   "date_label": "1 Dec",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Built and imported on hung-pi",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Wire Up and Connect Fred",
+    "date": "1 Dec"
+   },
+   "evidence": [
+    {
+     "label": "Wire Up and Connect Fred",
+     "path": "chat, 1 Dec",
+     "where": "thread"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-01",
+     "date_label": "1 Dec",
+     "value": "use Bookworm: Trixie breaks RPi.GPIO",
+     "method": "Calculated",
+     "why": "the warning came from Python 3.14 on the desktop"
+    }
+   ],
+   "body": "",
+   "checksum": "f7dae40f5fda"
+  },
+  {
+   "id": "L-103",
+   "group": "pis",
+   "kind": "gotcha",
+   "title": "Sessions colliding on the shared Pis",
+   "value": "Trap",
+   "method": "Pi",
+   "claim": "Another session's cleanup killed a test's loggers and overwrote its prompt; now one queue",
+   "date": "2026-12-03 23:54",
+   "date_label": "3 Dec 23:54",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Raspberry Pi GPU Availability Question",
+    "date": "3–4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "thread-results.md (round 2 thrown out)",
+     "path": "fred-llm/q9b/pi-results/threads-20261203-2311-r234/thread-results.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "e06f4d2d1d24"
+  },
+  {
+   "id": "L-104",
+   "group": "pis",
+   "kind": "measured",
+   "title": "Build time, 3.5-bit format, 4 agents",
+   "value": "33 min",
+   "method": "jarvis",
+   "claim": "The 3.5-bit format, guessed at weeks of work, took four agents 33 minutes",
+   "date": "2026-12-03 21:46",
+   "date_label": "3 Dec 21:46",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "Four builders at once, 21:13–21:46",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "3.5-bit Qwen3.8-27B on 4 Pis",
+    "date": "3 Dec"
+   },
+   "evidence": [
+    {
+     "label": "BUILD_TIMES.md (branch llm/dllama-3p5bit)",
+     "path": "docs/BUILD_TIMES.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [
+    {
+     "date": "2026-12-03 20:06",
+     "date_label": "3 Dec 20:06",
+     "value": "weeks of work",
+     "method": "Calculated",
+     "why": "first guess"
+    },
+    {
+     "date": "2026-12-03",
+     "date_label": "3 Dec",
+     "value": "about 3½ days",
+     "method": "Calculated",
+     "why": "second guess"
+    },
+    {
+     "date": "2026-12-03",
+     "date_label": "3 Dec",
+     "value": "half a day",
+     "method": "Calculated",
+     "why": "after the plan"
+    }
+   ],
+   "body": "",
+   "checksum": "b30003d75541"
+  },
+  {
+   "id": "L-105",
+   "group": "pis",
+   "kind": "open question",
+   "title": "Teammates who can open the site",
+   "value": "0 of 3",
+   "method": "Decided",
+   "claim": "host-pi isn't shared with the teammates yet, and their roles haven't been checked",
+   "date": "2026-12-04",
+   "date_label": "4 Dec",
+   "status": "open",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "Team website link request",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "docs/TODO.md",
+     "path": "docs/TODO.md",
+     "where": "repo",
+     "url": "https://github.com/hqh-mit/fred-copilot/blob/main/docs/TODO.md"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "952232c4fe84"
+  },
+  {
+   "id": "L-106",
+   "group": "pis",
+   "kind": "gotcha",
+   "title": "jarvis froze when all jobs resumed",
+   "value": "Trap",
+   "method": "jarvis",
+   "claim": "After a usage reset, 12 sessions and 3 GPU models resumed at once and jarvis froze",
+   "date": "2026-12-04 03:20",
+   "date_label": "4 Dec 03:20",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "",
+   "why": "",
+   "note": "Since then: at most 2 GPU processes, 2.5 GB kept free.",
+   "replaced_by": "",
+   "thread": {
+    "title": "Missing /loop command",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "olmicro REPORT.md (caveats)",
+     "path": "fred-llm/olmicro/results/REPORT.md",
+     "where": "jarvis"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "db682ee011f5"
+  },
+  {
+   "id": "L-107",
+   "group": "pis",
+   "kind": "gotcha",
+   "title": "A plan written from one thread only",
+   "value": "Trap",
+   "method": "Decided",
+   "claim": "A plan from one thread was stale: other threads had renamed the hub and opened 3 PRs",
+   "date": "2026-12-04 00:45",
+   "date_label": "4 Dec 00:45",
+   "status": "current",
+   "tags": [],
+   "report": "",
+   "state": "",
+   "written_by": "Claude Opus 5.5 (learning-log build, from the 4 Dec thread survey)",
+   "noticed_by": "Hung: \"are you sure this plan is up to date?\"",
+   "why": "",
+   "note": "",
+   "replaced_by": "",
+   "thread": {
+    "title": "FrED team website, dashboard & unified control interface",
+    "date": "4 Dec"
+   },
+   "evidence": [
+    {
+     "label": "FrED team website thread",
+     "path": "chat, 4 Dec 00:45",
+     "where": "thread"
+    }
+   ],
+   "history": [],
+   "body": "",
+   "checksum": "dd6384ddc249"
+  }
+ ],
+ "held_back": [
+  {
+   "id": "L-199",
+   "reason": "value has no unit"
+  }
+ ],
+ "gaps": {
+  "run": "2026-12-04T09:00:00",
+  "files": [
+   {
+    "path": "/mnt/models/fred-llm/gpu/NOTEBOOK.md",
+    "mtime": "2026-12-04T11:00:00"
+   },
+   {
+    "path": "/mnt/models/fred-llm/cpu/NOTEBOOK.md",
+    "mtime": "2026-12-04T11:46:00"
+   }
+  ]
+ }
+}

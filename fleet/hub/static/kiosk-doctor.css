@@ -1,0 +1,30 @@
+/* Doctor mode on the 800x480 touchscreen: tiles become rows on the left (480 px), the camera pane sits on the
+   right (320 px). Adds to kiosk.css. Amber = the camera is on. */
+.kd-btn { min-height: 44px; flex-shrink: 0; padding: 0 0.75rem; font-size: 1rem; }   /* same size as Party */
+.kd-lamp { flex-shrink: 0; }
+
+.kiosk #page.doc { grid-template-columns: minmax(0, 1fr) 320px; }
+.kiosk #page.doc > .head, .kiosk #page.doc > .kbar { grid-column: 1 / -1; }
+.doc .kgrid { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 0.375rem; }
+.doc .ktile { grid-template-rows: none; grid-template-columns: 9.5rem minmax(0, 1fr) auto; align-items: center; column-gap: 0.5rem; padding: 0.25rem 0.625rem; }
+.doc .ktile .ph { margin: 0; min-height: 0; flex-wrap: wrap; row-gap: 0.125rem; }
+.doc .ktile .ph .rule, .doc .ktile .ph .ctr, .doc .ktile .reading .rside, .doc .ktile .reading .rlab, .doc .ktile .foot .sp { display: none; }
+.doc .ktile .pname { font-size: 0.9375rem; }
+.doc .ktile .reading { gap: 0.375rem; }
+.doc .ktile .reading .v { font-size: 1.75rem; }
+.doc .ktile .reading.none .v { font-size: 0.875rem; -webkit-line-clamp: 2; }
+.doc .ktile .foot { min-height: 44px; }
+.doc .ktile .foot .quiet { display: none; }
+
+.kd-pane { display: flex; flex-direction: column; gap: 0.3125rem; padding: 0.5rem; min-height: 0; box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .35); }
+.kd-stage { position: relative; aspect-ratio: 16 / 9; background: #000; flex-shrink: 0; }
+.kd-view { display: block; width: 100%; height: 100%; object-fit: contain; }
+.kd-view.lost { opacity: .35; filter: grayscale(1); }
+.kd-blank { position: absolute; inset: 0; display: grid; place-items: center; padding: 0.75rem; text-align: center; font: 0.8125rem/1.3 var(--sans); color: var(--grey); }
+.kd-who { font: 0.875rem/1.25 var(--sans); color: var(--mut); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kd-who b { color: var(--txt); font-weight: 600; }
+.kd-who .a { color: var(--amb); }
+.kd-line { font: 0.8125rem/1.25 var(--sans); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kd-line.r { color: #ff98a6; white-space: normal; }
+.kd-acts { display: flex; gap: 0.375rem; margin-top: auto; }
+.kd-acts .hb { flex: 1 1 0; min-height: 48px; justify-content: center; font-size: 0.9375rem; padding: 0 0.375rem; }

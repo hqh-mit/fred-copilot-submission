@@ -1,0 +1,4 @@
+# For the four model Pis, as /etc/udev/rules.d/60-fred-readahead.rules: each fetches 2048 KB ahead from its
+# SD card (default 128), so the 27B loads faster. Undo: delete the file on the Pi, then
+# `echo 128 | sudo tee /sys/block/mmcblk0/queue/read_ahead_kb`.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="mmcblk0", ATTR{queue/read_ahead_kb}="2048"

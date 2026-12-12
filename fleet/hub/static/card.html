@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spool paper test</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/card.css">
+<script type="module" src="/static/card.js"></script>
+</head>
+<body>
+<div id="page">
+  <div class="top">
+    <h1 class="lbl">Spool paper test</h1>
+    <select id="pi" aria-label="FrED"></select>
+    <span id="warn" class="stalechip" hidden></span>
+    <span class="sp"></span>
+    <a class="hb" href="/static/why.html">Why?</a>
+    <a class="hb" href="/static/trials.html">Blind test</a>
+    <button id="stop" class="hb stop" type="button">STOP</button>
+  </div>
+  <section class="pnl"><div class="ph"><h2 class="lbl">Now</h2><span class="rule"></span></div><div id="live" class="live"></div></section>
+  <section class="pnl"><div class="ph"><h2 class="lbl">1 · Record</h2><span class="rule"></span></div><div id="steps"></div></section>
+  <section class="pnl"><div class="ph"><h2 class="lbl">2 · Ask the 27B</h2><span class="rule"></span></div><div id="ask"></div></section>
+  <section class="pnl"><div class="ph"><h2 class="lbl">3 · Live rule</h2><span class="rule"></span></div><div id="rules"></div></section>
+</div>
+</body>
+</html>

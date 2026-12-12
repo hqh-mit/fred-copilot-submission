@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrED Copilot · Learnings (mockup)</title>
+<style>
+/* Self-contained mockup: Jarvis Dash tokens from DESIGN.md, system fonts, nothing from the internet. */
+:root {
+  --bg: #04090b; --panel: #071115; --panel2: #0a171c; --txt: #e4eef0; --mut: #9db2b6; --dim: #6f878c; --lbl: #82b3ba;
+  --line: rgba(120,200,210,.13); --line2: rgba(120,200,210,.30); --red: #ff5b6e; --amb: #ffb547; --grey: #a3adb0;
+  --vio: #a7acff; --teal: #57c7c0;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+html { font-size: 16px; }
+@media (min-width: 2200px) { html { font-size: 18.4px; } }
+@media (max-width: 640px) { html { font-size: 15px; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--txt); font: 0.875rem/1.45 var(--sans); }
+button { font: inherit; color: inherit; }
+.hb { background: var(--panel2); border: 1px solid var(--line2); color: var(--txt); padding: 0.3rem 0.7rem; cursor: pointer;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); font-size: 0.8125rem; }
+.hb:hover { border-color: var(--lbl); }
+.hb:focus-visible, .row:focus-visible { outline: 2px solid var(--lbl); outline-offset: 2px; }
+.hb.on { background: rgba(130,179,186,.18); border-color: var(--lbl); }
+.hb.ghost { background: transparent; }
+.lbl { font: 600 0.6875rem/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lbl); }
+.dim { color: var(--dim); } .mut { color: var(--mut); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* mockup banner (not part of the design) */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 0.45rem 1.25rem;
+  background: #1a1430; border-bottom: 1px solid #3b3166; font-size: 0.8125rem; color: #d9d6ff; }
+.mk-bar b { color: #fff; }
+.mk-bar .hb { background: #241c43; border-color: #5a4fa0; }
+.mk-bar .hb.on { background: #3b2f73; border-color: #a7acff; }
+.mk-narrow { display: none; }
+@media (max-width: 899px) { .mk-wide { display: none; } .mk-narrow { display: inline; } }
+.mk-info { max-width: 92rem; margin: 0.6rem auto 0; padding: 0 1.25rem; }
+.mk-info ol { margin: 0.4rem 0 0.2rem 1.2rem; padding: 0; }
+.mk-info li { margin: 0.25rem 0; }
+
+#page { position: relative; margin: 0 auto; max-width: 92rem; padding: 0.875rem 1.25rem 6.5rem; }
+.head { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 0.6rem; }
+.emb { width: 34px; height: 34px; border: 1.5px solid var(--lbl); border-radius: 50%; display: grid; place-items: center;
+  font: 700 0.75rem var(--mono); color: var(--lbl); }
+.wm { font-weight: 700; font-size: 1.15rem; letter-spacing: 0.02em; }
+.sit { flex: 1; color: var(--mut); font-size: 0.875rem; min-width: 14rem; }
+.sit b { color: var(--txt); }
+.who { color: var(--mut); font-size: 0.8125rem; }
+.who b { color: var(--txt); }
+.stop { background: var(--red); border: 0; color: #fff; font-weight: 800; letter-spacing: 0.06em; padding: 0.55rem 1.1rem;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); cursor: pointer; }
+.tabs { display: flex; gap: 0.25rem; margin: 0.75rem 0 0.9rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tab { background: transparent; border: 1px solid transparent; border-bottom: 0; padding: 0.45rem 0.9rem; color: var(--mut);
+  cursor: pointer; font-size: 0.9375rem; }
+.tab.here { color: var(--txt); border-color: var(--line2); background: var(--panel); }
+
+.pnl { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 0.875rem; }
+.pnl::before, .pnl::after { content: ""; position: absolute; width: 10px; height: 10px; border-color: var(--line2); border-style: solid; }
+.pnl::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+.pnl::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+.ph { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.4rem; }
+.ph .rule { flex: 1; height: 1px; background: var(--line); align-self: center; }
+
+/* learnings header */
+.lhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.6rem; }
+.lhead .count { font-size: 0.9375rem; }
+.chip { font: 600 0.6875rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.25rem 0.45rem; }
+.chip.stale { border: 1px dashed var(--grey); color: var(--grey); }
+.chip.fail { border: 1px solid var(--amb); color: var(--amb); }
+.filters { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.9rem; }
+.filters .sep { width: 1px; height: 1.4rem; background: var(--line2); margin: 0 0.3rem; }
+.filters input { background: var(--panel); border: 1px solid var(--line2); color: var(--txt); padding: 0.35rem 0.6rem;
+  font: inherit; min-width: 14rem; flex: 1; max-width: 22rem; }
+.filters input::placeholder { color: var(--dim); }
+
+/* the board: six columns (Hung's choice); 3 wide in two rows from 900 px; 1 below */
+.board { display: grid; gap: 0.875rem; align-items: start; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1319px) { .board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.gh { margin-bottom: 0.35rem; }
+.gh .lbl { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh .gcount { display: block; color: var(--dim); font-size: 0.75rem; margin-top: 0.2rem; }
+.card { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line);
+  padding: 0.42rem 0.1rem 0.45rem; cursor: pointer; color: var(--txt); }
+.card:hover { background: rgba(130,179,186,.06); }
+.card.sel { background: rgba(130,179,186,.12); }
+.card:focus-visible { outline: 2px solid var(--lbl); outline-offset: 2px; }
+.card .l1 { display: flex; align-items: baseline; gap: 0.4rem; }
+.card .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card .v.word { color: var(--mut); font-weight: 650; }
+.card .w { margin-left: auto; color: var(--dim); font-size: 0.75rem; white-space: nowrap; }
+.card .t { display: block; margin-top: 0.12rem; }
+.card .c { color: var(--dim); font-size: 0.75rem; white-space: nowrap; }
+.lamp { flex: none; width: 0.62rem; height: 0.62rem; border-radius: 50%; display: inline-block; align-self: center; }
+.lamp.model { border: 1.5px solid var(--dim); }
+.lamp.pick { border: 2px solid var(--vio); background: rgba(167,172,255,.35); box-shadow: 0 0 6px rgba(167,172,255,.55); }
+.lamp.kept { background: var(--lbl); }
+.lamp.flagged { border: 1.5px solid var(--amb); background: rgba(255,181,71,.25); }
+.more { margin-top: 0.45rem; }
+.empty { color: var(--dim); padding: 0.4rem 0; font-size: 0.8125rem; }
+.chip.held { border: 1px solid var(--amb); color: var(--amb); }
+
+/* expanded panel */
+#detail { margin-bottom: 0.9rem; }
+.dtop { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: flex-start; }
+.dtitle { flex: 1; min-width: 18rem; }
+.dtitle h2 { margin: 0.1rem 0 0.25rem; font-size: 1.15rem; font-weight: 650; }
+.dmeta { color: var(--mut); font-size: 0.8125rem; }
+.dbtns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.dbody { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.2rem; margin-top: 0.8rem; }
+@media (max-width: 1099px) { .dbody { grid-template-columns: minmax(0, 1fr); } }
+.dsec { margin-bottom: 0.8rem; }
+.dsec .lbl { display: block; margin-bottom: 0.35rem; }
+table.hist { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+table.hist th { text-align: left; color: var(--dim); font-weight: 500; padding: 0.2rem 0.5rem 0.2rem 0; border-bottom: 1px solid var(--line2); }
+table.hist td { padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.hist tr.now td { color: var(--txt); }
+table.hist tr.old td { color: var(--mut); }
+.ev { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: baseline; width: 100%; text-align: left;
+  background: transparent; border: 0; border-top: 1px solid var(--line); padding: 0.3rem 0; cursor: pointer; }
+.ev .where { font: 600 0.625rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.18rem 0.35rem;
+  border: 1px solid var(--line2); color: var(--lbl); }
+.ev .where.jarvis { color: var(--dim); border-style: dashed; }
+.ev .path { color: var(--dim); font-family: var(--mono); font-size: 0.75rem; word-break: break-all; }
+.note { color: var(--mut); font-size: 0.8125rem; margin: 0.35rem 0 0; }
+.chartbox { border: 1px solid var(--line); padding: 0.6rem 0.7rem 0.4rem; background: var(--bg); }
+.chartbox svg { width: 100%; height: auto; display: block; }
+.chartbox .cap { color: var(--dim); font-size: 0.75rem; margin-top: 0.35rem; }
+.bar { fill: var(--lbl); }
+.bar.hi { fill: var(--teal); }
+.bar.base { fill: var(--grey); }
+.ctext { fill: var(--mut); font: 12px var(--sans); }
+.cval { fill: var(--txt); font: 12px var(--mono); }
+.caxis { stroke: var(--line2); stroke-width: 1; }
+.addr { font-family: var(--mono); color: var(--dim); font-size: 0.75rem; }
+
+/* voice bar (static in the mockup) */
+.vbar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(4,9,11,.96); border-top: 1px solid var(--line2);
+  padding: 0.5rem 1.25rem; }
+.vbar .in { max-width: 92rem; margin: 0 auto; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.vbar .box { flex: 1; min-width: 12rem; border: 1px solid var(--line2); color: var(--dim); padding: 0.35rem 0.6rem; }
+.toast { position: fixed; left: 50%; bottom: 4.2rem; transform: translateX(-50%); z-index: 50; max-width: min(34rem, 92vw);
+  padding: 0.6rem 1rem; background: var(--panel2); border: 1px solid var(--lbl); color: var(--txt); font-size: 0.8125rem; }
+@media (pointer: coarse) { .hb, .row, .tab, .ev { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="mk-bar" role="region" aria-label="Mockup controls">
+  <span><b>Mockup, not built.</b> Six columns, as Hung chose on 4 Dec; 48 real findings from the thread survey. Marks save only in this browser.</span>
+  <button class="hb" id="sync-cycle" type="button" title="Shows the tab when the copy from jarvis is fresh, stale, failed, or has findings held back by the lint">Sync state: fresh</button>
+  <button class="hb" id="mk-i" type="button" title="The five-line case behind this design">i</button>
+  <button class="hb" id="mk-reset" type="button" title="Clear the Keep, Flag and report marks saved in this browser">Reset marks</button>
+</div>
+<div class="mk-info" id="mk-info" hidden>
+  <div class="pnl">
+    <div class="ph"><span class="lbl">Why this design (user lens)</span><span class="rule"></span></div>
+    <ol>
+      <li><b>Real case:</b> 3 Dec 2026, a progress report was written by hand from 11 exported chats, and was out of date at once.</li>
+      <li><b>Why not already:</b> learnings sit in about eight places on jarvis; only two files reach host-pi or the teammates, and a correction in one place doesn't reach the others.</li>
+      <li><b>How often:</b> 139 learnings in 24 threads by 4 Dec, 28 of them corrections. Lookups: no log yet.</li>
+      <li><b>Played through:</b> Models → "Decision tree on the FrED action set" → versions, evidence and chart → Keep (a report pick).</li>
+      <li><b>Prediction:</b> by 8 Dec, at least 10 numbers in the summary cite an L-id; the tab is opened on 3 of 4 days; 8 of 16 report picks are kept or flagged. Log today: none.</li>
+    </ol>
+  </div>
+</div>
+
+<div id="page">
+  <header class="head">
+    <div class="brand"><span class="emb" aria-hidden="true">FC</span><span class="wm">FrED Copilot</span></div>
+    <div class="sit"><b>5 of 5 online</b> · all machines idle</div>
+    <div class="who"><b>Hung</b> · admin</div>
+    <button class="stop" id="stopall" type="button" title="Stops the FrED app on every machine (not wired in this mockup)">STOP ALL</button>
+  </header>
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab" type="button" data-tab="Fleet">Fleet</button>
+    <button class="tab" type="button" data-tab="Control">Control</button>
+    <button class="tab" type="button" data-tab="FrED">FrED</button>
+    <button class="tab" type="button" data-tab="Team">Team</button>
+    <button class="tab here" type="button" aria-current="page" data-tab="Learnings">Learnings</button>
+  </nav>
+  <main>
+    <div class="lhead" id="lhead"></div>
+    <div class="filters" id="filters"></div>
+    <div class="filters" id="groupbar" hidden></div>
+    <section id="detail" class="pnl" hidden aria-live="polite"></section>
+    <section id="board" class="board six" aria-label="Findings by group"></section>
+  </main>
+</div>
+
+<div class="vbar" aria-label="Copilot bar (static in this mockup)">
+  <div class="in">
+    <button class="hb vb" type="button">Talk</button>
+    <button class="hb vb" type="button">Pick FrED ▾</button>
+    <div class="box">Type a command or question</div>
+    <button class="hb vb" type="button">Send</button>
+    <button class="hb vb ghost" type="button">Voice control: Off</button>
+    <button class="hb vb ghost" type="button">Speak: On</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- data (real findings, thread survey of 4 Dec 2026)
+// where: Pi = measured on our Pis · jarvis = measured on jarvis · Simulated · Calculated · real FrED · web · Decided
+// ev: [label, "hub copy" | "jarvis only" | "repo" | "thread only", path]
+// hist: earlier versions, oldest first: [date, answer, where, why it changed]
+const GROUPS = [
+  ["models", "Models"], ["cluster", "Pi cluster"], ["proc", "Processors, heat"],
+  ["fred", "FrED and safety"], ["voice", "Voice and UI"], ["pis", "Pis and method"],
+];
+const TAGS = ["processors", "function calling", "headless", "voice", "ui"];
+const D = [
+  // ----- Models
+  { id: "L-001", g: "models", title: "Decision tree on the FrED action set", value: "46 of 50", where: "Simulated", kind: "measured", date: "4 Dec 10:36", report: "rationale", tags: [],
+    claim: "Decision tree: 46 of 50 on the FrED action set; Qwen3.5 27B 45; best Pi-sized model 29",
+    hist: [["4 Dec 03:11", "47 of 50", "Simulated", "first answer key (the helper model's)"]],
+    why: "Key v2: the council and Hung's answers re-keyed 7 healthy-machine questions", noticed: "the answer-key council, with Hung's answers",
+    ev: [["COMPARISON.md", "hub copy", "fred-llm/tree-baseline/COMPARISON.md"], ["predictions_v2.csv (the data)", "hub copy", "fred-llm/tree-baseline/predictions_v2.csv"], ["PR #11, branch hung/tier2-tree", "repo", "tier2/tree_baseline/"]],
+    thread: ["LLMs That Fit on Raspberry Pi", "3–4 Dec"], chart: "tier2",
+    note: "Simulated answer key and simulated training data; not measured on a FrED." },
+  { id: "L-002", g: "models", title: "Only the 27B beats 'always call'", value: "90% vs 40%", where: "Simulated", kind: "measured", date: "4 Dec 08:17",
+    claim: "Only Qwen3.5 27B (4-bit) clears the 'always call a person' baseline: 90% vs 40%",
+    hist: [["4 Dec 08:12", "92% vs 44% (key v1)", "Simulated", "first answer key"]], why: "Re-scored on key v2",
+    ev: [["olmicro/results/REPORT.md", "hub copy", "fred-llm/olmicro/results/REPORT.md"]], page: "fred-llm/olmicro/results/results.html",
+    thread: ["Olmicro Models: Practical Uses", "4 Dec"], note: "Scored on jarvis; the FrED key is simulator-and-physics reasoning." },
+  { id: "L-003", g: "models", title: "Overheats the models wouldn't stop", value: "2 of 2", where: "Simulated", kind: "measured", date: "4 Dec 10:31", report: "rationale",
+    claim: "On both hidden-overheat questions the 27B and 9B chose 'call a person' instead of stop",
+    ev: [["REPORT.md, finding 3", "hub copy", "fred-llm/olmicro/results/REPORT.md"], ["sim/safety_rules.py (uncommitted)", "jarvis only", "main checkout: sim/safety_rules.py"]],
+    thread: ["Olmicro Models: Practical Uses", "4 Dec"], note: "So stop stays a fixed rule, never the model's choice." },
+  { id: "L-004", g: "models", title: "GPQA, Qwen 9B: 4-bit vs 8-bit", value: "71.7% vs 74.2%", where: "jarvis", kind: "measured", date: "4 Dec 08:12", report: "data",
+    claim: "GPQA, 9B thinking off: 4-bit 71.7%, 8-bit 74.2% (not a clear loss), but 35% longer answers",
+    hist: [["3 Dec 20:23", "73–76% (estimate)", "Calculated", "model table, 'as it would run'"]], why: "Measured, 198 questions each",
+    ev: [["q9b/RESULTS.md §2", "hub copy", "fred-llm/q9b/RESULTS.md"]], thread: ["LLMs That Fit on Raspberry Pi", "3–4 Dec"],
+    note: "Scores only; the GPQA questions are never shown." },
+  { id: "L-005", g: "models", title: "Voice commands: 27B with rules veto", value: "91%", where: "jarvis", kind: "measured", date: "4 Dec 10:10", report: "evidence", tags: ["voice"],
+    claim: "On 112 new voice lines, rules alone got 79%; a 27B reader with a rules veto got 91%",
+    ev: [["MODEL-RANKING.md", "hub copy", "worktree voice-mode: docs/design-memos/voice-mode/MODEL-RANKING.md"], ["chart.html (needs its own colours first)", "jarvis only", "fred-llm/voice-models/eval/chart.html"]],
+    thread: ["Build voice mode UI and Fred commands", "4 Dec"], chart: "voice", note: "Nothing small enough for host-pi passed 52%." },
+  { id: "L-006", g: "models", title: "Million-parameter 'smart' models", value: "Dead end", where: "web", kind: "dead end", status: "dead end", date: "4 Dec 00:10",
+    claim: "7M–27M 'smart' models only solve grid puzzles; models under 1B score at chance on GPQA",
+    ev: [["Tiny language models for Pi 4.md", "hub copy", "fred-llm/reports/Tiny language models for Pi 4.md"]], thread: ["LLMs That Fit on Raspberry Pi", "4 Dec"] },
+  { id: "L-007", g: "models", title: "Voice test: Qwen 4B vs 9B", value: "74% vs 70.5%", where: "jarvis", kind: "measured", date: "4 Dec 10:10", tags: ["function calling", "voice"],
+    claim: "Qwen's cards put the 4B behind the 9B on function calling; in our voice test the 4B won",
+    hist: [["26 Nov", "the 4B is close to the 9B", "web", "first read of the model cards"], ["26 Nov", "50.3 vs 66.1 (BFCL)", "web", "function-calling scores on the cards"]],
+    why: "Our own 112-line voice test", ev: [["MODEL-RANKING.md", "hub copy", "worktree voice-mode: docs/design-memos/voice-mode/MODEL-RANKING.md"]],
+    thread: ["Build voice mode UI and Fred commands", "4 Dec"] },
+  { id: "L-008", g: "models", title: "Qwen3.5 thinks unless told not to", value: "Trap", where: "jarvis", kind: "gotcha", date: "3 Dec 21:39", tags: ["function calling"],
+    claim: "Qwen3.5 thinks by default and spent all 900 tokens on it; a no-thinking template fixes it",
+    ev: [["PR #5, dllama patches", "repo", "llm/dllama-patches/"]], thread: ["How Distributed Llama Parallelizes Work", "3 Dec"] },
+  // ----- Pi cluster model
+  { id: "L-020", g: "cluster", title: "Qwen 9B on 4 Pis, best: 3 cores", value: "2.32 tokens/s", where: "Pi", kind: "measured", date: "4 Dec 10:44", report: "data",
+    claim: "Qwen3.5 9B on 4 Pis: 3 cores beat 4 at every clock; best 2.32 tokens/s at 1.6 GHz",
+    hist: [["3 Dec 20:23", "about 1.5 words/s", "Calculated", "model table estimate"], ["3 Dec 22:23", "1.77–2.12 tokens/s", "Pi", "first run, 4 threads"],
+      ["3 Dec 23:11", "2.33 at 3 threads", "Pi", "thread-count test"], ["4 Dec 06:41", "2.54 at 4 cores, 1.5 GHz", "Pi", "clock test, dllama's own timer"]],
+    why: "dllama's timer missed 30–110 ms a token; by wall clock 3 cores win", noticed: "Hung, 10:17: \"but the table says 3 cores at 1500 wrote the most words?\"",
+    ev: [["thread-results.md", "hub copy", "fred-llm/q9b/pi-results/threads-20261203-2311-r234/thread-results.md"], ["clock results.md (its Correction section)", "hub copy", "fred-llm/q9b/pi-results/clock-20261204/results.md"], ["q9b/RESULTS.md", "hub copy", "fred-llm/q9b/RESULTS.md"]],
+    page: "fred-llm/q9b/pi-results/charts/thread-test-charts.html", thread: ["Raspberry Pi GPU Availability Question", "3–4 Dec"], chart: "threads" },
+  { id: "L-021", g: "cluster", title: "9B after two exact code fixes", value: "2.67 tokens/s", where: "Pi", kind: "measured", date: "4 Dec 11:46", state: "tested on the Pis, not in the live service",
+    claim: "Rewriting the DeltaNet update plus a new kernel: 2.40 → 2.67 tokens/s, same text",
+    ev: [["cpu/NOTEBOOK.md 11:46", "hub copy", "fred-llm/cpu/NOTEBOOK.md"]], thread: ["Pi 4 CPU cores and memory", "4 Dec"] },
+  { id: "L-022", g: "cluster", title: "Swift 27B at 3.5 bits on 4 Pis", value: "1.13 tokens/s", where: "Pi", kind: "measured", date: "4 Dec 08:18", report: "data",
+    claim: "Swift 1.5 27B at 3.5 bits on 4 Pis: 0.81 tokens/s plain, 1.13 with 2 guesses ahead",
+    hist: [["30 Nov", "a 14B might just fit", "Calculated", "early ceiling"], ["3 Dec 20:02", "a 14B fits with the word-table patch", "jarvis", "patch tested"], ["3 Dec", "about 0.5 tokens/s", "Calculated", "estimate before the build"]],
+    why: "Measured on the 4 Pis, isaac-pi as root", ev: [["LLM_3BIT_PLAN.md §10 (uncommitted)", "jarvis only", "worktree llm/dllama-3p5bit: docs/LLM_3BIT_PLAN.md"]],
+    thread: ["3.5-bit Qwen3.8-27B on 4 Pis", "3–4 Dec"], note: "Peak 3.08 GB per worker; baran-pi was left with 227 MB free." },
+  { id: "L-023", g: "cluster", title: "Root memory, word table left on disk", value: "151 MB", where: "jarvis", kind: "measured", date: "3 Dec 20:02",
+    claim: "Keeping the word table on disk cut the root's memory from 745 to 151 MB, answers identical",
+    ev: [["PR #5, dllama patches", "repo", "llm/dllama-patches/"], ["q9b/RESULTS.md §1 (a real Pi kept 2.2 GB free)", "hub copy", "fred-llm/q9b/RESULTS.md"]],
+    thread: ["Pi Cluster LLM Split and RAM Budget", "3 Dec"] },
+  { id: "L-024", g: "cluster", title: "Agent's first reply, saved opening", value: "36 s", where: "Pi", kind: "measured", date: "4 Dec 08:24", tags: ["function calling"],
+    claim: "Saved agent opening: first reply in 36 s instead of 11.6 min; whole task 962 → 298 s",
+    hist: [["4 Dec 01:28", "first reply after 682 s", "Pi", "no saved state"], ["4 Dec", "no gain at first", "Pi", "date and folder lines changed the opening each time"]],
+    why: "Those lines moved to a second message", ev: [["PR #9, prefix cache", "repo", "llm/"]], thread: ["Pi Cluster LLM Split and RAM Budget", "4 Dec"] },
+  { id: "L-025", g: "cluster", title: "Wait for the first word, long prompt", value: "3.8 min", where: "Pi", kind: "measured", date: "4 Dec 11:10", report: "data",
+    claim: "A 920-token prompt now waits 3.8 min for the first word (6.1 before the fixes), same text",
+    hist: [["3 Dec 22:23", "6.3 min", "Pi", "first 4-Pi run, 4 threads"]], why: "Two exact prompt-reading fixes",
+    ev: [["cpu/NOTEBOOK.md 10:35, 11:10", "hub copy", "fred-llm/cpu/NOTEBOOK.md"], ["q9b/RESULTS.md §1", "hub copy", "fred-llm/q9b/RESULTS.md"]], thread: ["Pi 4 CPU cores and memory", "4 Dec"] },
+  { id: "L-026", g: "cluster", title: "Speed-up from guessing tokens ahead", value: "1.40×", where: "Pi", kind: "measured", date: "4 Dec 08:18",
+    claim: "Guessing 2 tokens ahead made the 27B 1.40× faster; 3 guesses cost more than they save",
+    hist: [["4 Dec 00:10", "slowed 3 of 5 set-ups", "web", "tiny-models report: not worth it"]], why: "Measured on the Pis",
+    noticed: "Hung: \"if our output is only 1 tk per s\"", ev: [["LLM_3BIT_PLAN.md §9–10 (uncommitted)", "jarvis only", "worktree llm/dllama-3p5bit: docs/LLM_3BIT_PLAN.md"]],
+    thread: ["3.5-bit Qwen3.8-27B on 4 Pis", "4 Dec"] },
+  { id: "L-027", g: "cluster", title: "Every Pi computes every layer", value: "Decided", where: "Decided", kind: "decision", date: "3 Dec 20:27",
+    claim: "distributed-llama splits every layer across the 4 Pis; Hung declined a layer-split test",
+    ev: [["How Distributed Llama Parallelizes Work", "thread only", "chat, 3 Dec 20:17–20:27"]], thread: ["How Distributed Llama Parallelizes Work", "3 Dec"],
+    note: "Estimate, not measured: about 0.6 s per word this way against about 2 s with a layer split, for a 14B." },
+  // ----- Processors and heat
+  { id: "L-040", g: "proc", title: "Memory read speed, any core count", value: "4.1 GB/s", where: "Pi", kind: "measured", date: "4 Dec 07:05", tags: ["processors"],
+    claim: "A Pi 4 reads memory at about 4.1 GB/s whether 1 or 4 cores read; prefetch doesn't help",
+    hist: [["3 Dec 22:29", "one core 40% faster than four", "Pi", "STREAM copy test (read plus write)"]], why: "Pure-read test",
+    ev: [["cpu/NOTEBOOK.md 07:05", "hub copy", "fred-llm/cpu/NOTEBOOK.md"]], thread: ["Pi 4 CPU cores and memory", "4 Dec"] },
+  { id: "L-041", g: "proc", title: "Weights each Pi reads per token", value: "1.12 GB", where: "Calculated", kind: "measured", date: "4 Dec 00:20", tags: ["processors"],
+    claim: "Each Pi reads 1.12 GB of weights per token; the 4 GB word table stays on disk",
+    hist: [["3 Dec 22:29", "about 2.1 GB", "Calculated", "counted the word table, which stays on disk"]], why: "Matches the measured 1.2–1.3 GB per worker",
+    noticed: "the CPU thread's notebook (a council brief kept the old number for a round)",
+    ev: [["cpu/NOTEBOOK.md 00:20", "hub copy", "fred-llm/cpu/NOTEBOOK.md"], ["thread-results.md", "hub copy", "fred-llm/q9b/pi-results/threads-20261203-2311-r234/thread-results.md"]],
+    thread: ["Pi 4 CPU cores and memory", "4 Dec"] },
+  { id: "L-042", g: "proc", title: "Speed lost to heat", value: "8–9%", where: "Pi", kind: "measured", date: "4 Dec 06:41", report: "data", tags: ["processors"],
+    claim: "Heat costs 8–9% of compute; a 1.4–1.6 GHz cap stops throttling with no speed loss",
+    hist: [["3 Dec 22:37", "about 25%; fans buy 25–30%", "Calculated", "first guess, in chat"]], why: "Per-token timing and the clock-step test",
+    ev: [["cpu/NOTEBOOK.md", "hub copy", "fred-llm/cpu/NOTEBOOK.md"], ["clock results.md", "hub copy", "fred-llm/q9b/pi-results/clock-20261204/results.md"]],
+    page: "fred-llm/q9b/pi-results/clock-20261204/clock-test-charts.html", thread: ["Raspberry Pi GPU Availability Question", "4 Dec"] },
+  { id: "L-043", g: "proc", title: "GPU and CPU reading together", value: "6.34 GB/s", where: "Pi", kind: "measured", date: "4 Dec 09:39", report: "data", tags: ["processors"],
+    claim: "On hung-pi the GPU reads 5.24 GB/s alone; CPU and GPU together 6.34 vs 4.11 for the CPU",
+    hist: [["3 Dec 22:18", "the GPU hits the same ceiling", "Calculated", "first answer, in chat"]], why: "Measured on hung-pi",
+    ev: [["gpu/BENCHMARKS.md §1", "hub copy", "fred-llm/gpu/BENCHMARKS.md"]], thread: ["Pi 4 GPU (V3D) for distributed-llama math", "4 Dec"], chart: "gpu" },
+  { id: "L-044", g: "proc", title: "Piper speech maths on the Pi GPU", value: "Dead end", where: "Pi", kind: "dead end", status: "dead end", date: "4 Dec 11:15", report: "data", tags: ["processors", "voice"],
+    claim: "Piper's heaviest layers run at 1.4–1.7 GFLOPS on the GPU vs 23–29 on 4 CPU cores",
+    ev: [["piper-gpu-math/MATH.md", "hub copy", "fred-llm/piper-gpu-math/MATH.md"]], thread: ["Distributed Llama Harness on Pi Nodes", "4 Dec"] },
+  { id: "L-045", g: "proc", title: "GPU driver refuses our matmul shaders", value: "Open", where: "Pi", kind: "gotcha", status: "open", date: "4 Dec 11:00", tags: ["processors"],
+    claim: "On the Pi the GPU driver won't compile dllama's matmul shaders; a redesigned one is queued",
+    ev: [["gpu/NOTEBOOK.md", "hub copy", "fred-llm/gpu/NOTEBOOK.md"], ["gpu/BENCHMARKS.md §4", "hub copy", "fred-llm/gpu/BENCHMARKS.md"]], thread: ["Pi 4 GPU (V3D) for distributed-llama math", "4 Dec"] },
+  { id: "L-046", g: "proc", title: "Hottest Pi running the model nonstop", value: "84.2 °C", where: "Pi", kind: "measured", date: "3 Dec 23:11",
+    claim: "Running the 9B nonstop, hung-pi peaked at 84.2 °C and throttled in 45% of samples",
+    ev: [["cooling-options-20261204.md", "hub copy", "fred-llm/cooling/cooling-options-20261204.md"]], thread: ["Cooling for the FrED Pis", "4 Dec"],
+    note: "Free stopgap: 2 threads instead of 3 was 7% slower and never throttled." },
+  { id: "L-047", g: "proc", title: "hung-pi idle temperature, any role", value: "55 °C", where: "Pi", kind: "measured", date: "4 Dec 01:20",
+    claim: "hung-pi idles at 55 °C vs yoon-pi's 39 °C and stays hottest as root or as worker",
+    ev: [["rootswap results.md", "hub copy", "fred-llm/q9b/pi-results/rootswap-20261204/results.md"]], thread: ["Raspberry Pi GPU Availability Question", "4 Dec"] },
+  { id: "L-048", g: "proc", title: "Header fans don't fit under the board", value: "Trap", where: "real FrED", kind: "gotcha", date: "4 Dec",
+    claim: "The FrED board covers the Pi's header: fans go beside it, and GPIO15 is the only free pin",
+    ev: [["cooling-options-20261204.md", "hub copy", "fred-llm/cooling/cooling-options-20261204.md"]], thread: ["Cooling for the FrED Pis", "4 Dec"] },
+  // ----- FrED machine and safety
+  { id: "L-060", g: "fred", title: "What a shorted thermistor reads", value: "0 °C", where: "Pi", kind: "gotcha", date: "2 Dec", report: "rationale",
+    claim: "A shorted thermistor reads 0 °C in the stock code, which then drives the heater full on",
+    hist: [["2 Dec", "fails safe (reads hot)", "Calculated", "both designers, from memory"]], why: "The Pi's ADC library returns exactly 3.3 V at full scale",
+    noticed: "the lead's check of the library on the Pi", ev: [["failure-analysis LEDGER.md, check C1", "repo", "docs/design-memos/failure-analysis/LEDGER.md"]],
+    thread: ["Hack a Fred Chat: Lights and Voice Mode", "2 Dec"], note: "From the code and the Pi's library; not yet tested with a real short." },
+  { id: "L-061", g: "fred", title: "Peak if the heater loop starts late", value: "148 °C", where: "Simulated", kind: "measured", date: "2 Dec", report: "rationale",
+    claim: "A heater loop started 20 min late peaks near 148 °C on a 95 °C setpoint",
+    ev: [["failure-analysis SYNTHESIS.md §5", "repo", "docs/design-memos/failure-analysis/SYNTHESIS.md"]], thread: ["Hack a Fred Chat: Lights and Voice Mode", "2–3 Dec"],
+    note: "Interim rule: start the heater within about a minute of opening the app; the 12 V switch stops it." },
+  { id: "L-062", g: "fred", title: "Heater model error on real FrED logs", value: "1.5–3.5 °C", where: "Calculated", kind: "measured", date: "2 Dec", report: "evidence",
+    claim: "With radiation and convection losses the heater model fits real logs within 1.5–3.5 °C",
+    hist: [["2 Dec", "held-out log missed by 9 °C", "Calculated", "simple proportional loss"]], why: "Added a radiation and natural-convection term",
+    ev: [["sim/README.md", "repo", "sim/README.md"]], thread: ["Hack a Fred Chat: Lights and Voice Mode", "2 Dec"],
+    note: "Fitted to MIT 2.854 lab logs with the motors off; the fiber side is still guesses." },
+  { id: "L-063", g: "fred", title: "Fiber thinning from spool buildup", value: "3–8%", where: "Simulated", kind: "measured", date: "3 Dec", report: "evidence",
+    claim: "On a healthy machine spool buildup thins the fiber 3–8% in the 5-minute scored window",
+    ev: [["failure-analysis AGREEMENT.md", "repo", "docs/design-memos/failure-analysis/AGREEMENT.md"]], thread: ["Hack a Fred Chat: Lights and Voice Mode", "3 Dec"],
+    note: "It sets the run design: 8-minute runs on an empty spool, 5 paired repeats." },
+  { id: "L-064", g: "fred", title: "Overheats caught by thermistor rules", value: "20 of 20", where: "Simulated", kind: "measured", date: "4 Dec 10:57",
+    claim: "Three fixed thermistor rules caught both overheats on 20 of 20 simulated machines",
+    ev: [["sim/safety_rules.py (uncommitted)", "jarvis only", "main checkout: sim/safety_rules.py"]], thread: ["Olmicro Models: Practical Uses", "4 Dec"],
+    note: "Partly circular: the rules use the same heater model as the simulator." },
+  { id: "L-065", g: "fred", title: "Where the fiber freezes, fans off", value: "12–67 mm", where: "Calculated", kind: "open question", status: "open", date: "4 Dec",
+    claim: "With fans off the fiber should freeze 12–67 mm below the nozzle, above the 185 mm pulley",
+    ev: [["fan-cooling.md (branch hung/pi-cooling-bom)", "jarvis only", "docs/experiments/fan-cooling.md"], ["sim/fiber_cooling.py", "jarvis only", "sim/fiber_cooling.py"]],
+    thread: ["Fiber Cooling Fan Test and Heat Math", "4 Dec"], note: "Open: test 2 (fans 0% vs 50%) needs someone at the machine." },
+  { id: "L-066", g: "fred", title: "Heater pin with no app: low or high?", value: "Open", where: "Pi", kind: "open question", status: "open", date: "3 Dec", tags: ["headless"],
+    claim: "Heater pin reads low with no app on 3 Pis, yet floats high after a crash; not metered",
+    ev: [["docs/TODO.md", "repo", "docs/TODO.md"], ["fleet/README.md", "repo", "fleet/README.md"]], thread: ["FrED team website, dashboard & unified control interface", "3 Dec"] },
+  { id: "L-067", g: "fred", title: "Stock diameter code on OpenCV 5", value: "Trap", where: "jarvis", kind: "gotcha", date: "4 Dec 03:15", tags: ["headless"],
+    claim: "OpenCV 5's HoughLinesP returns a different shape, so the stock diameter code crashes",
+    ev: [["failure modes, row S14 (branch hung/headless-fred-design)", "jarvis only", "docs/fmea/failure_modes.csv"]], thread: ["Distributed Llama Harness on Pi Nodes", "4 Dec"] },
+  { id: "L-068", g: "fred", title: "host-pi load, vision for four cameras", value: "9%", where: "Pi", kind: "measured", date: "4 Dec 03:15", tags: ["headless"], state: "made-up frames, not real cameras yet",
+    claim: "Stock diameter vision on host-pi: 8 ms a frame; 4 cameras at 2 frames/s use 9% of it",
+    ev: [["HEADLESS_FRED.md, PR #6", "repo", "docs/HEADLESS_FRED.md"]], thread: ["Distributed Llama Harness on Pi Nodes", "4 Dec"] },
+  // ----- Voice and site
+  { id: "L-080", g: "voice", title: "Speech to text on host-pi, live", value: "4.0 s", where: "Pi", kind: "measured", date: "4 Dec 04:19", report: "data", tags: ["voice"],
+    claim: "Live on host-pi: speech to text in 4.0 s per command, spoken reply in 0.9 s",
+    hist: [["4 Dec 01:45", "19.3 s for 11 s of audio", "Pi", "model loading included"], ["4 Dec 03:00", "2.9 s per 2 s command", "Pi", "model kept loaded"]],
+    why: "Measured live after the deploy", noticed: "the lead's warm runs between council rounds",
+    ev: [["voice-mode REPORT.md", "repo", "docs/design-memos/voice-mode/REPORT.md"]], thread: ["Build voice mode UI and Fred commands", "4 Dec"] },
+  { id: "L-081", g: "voice", title: "Whisper audio window that stays steady", value: "≥ 320", where: "Pi", kind: "gotcha", date: "4 Dec 04:10", tags: ["voice"],
+    claim: "At audio window 256 clips retried for 20 s and 224 timed out; 320 and 384 were steady",
+    hist: [["4 Dec 03:00", "256 (from one run of 4 clips)", "Pi", "picked at the edge of a cliff"]], why: "Loops and time-outs on host-pi",
+    ev: [["voice-mode REPORT.md", "repo", "docs/design-memos/voice-mode/REPORT.md"]], thread: ["Build voice mode UI and Fred commands", "4 Dec"],
+    note: "Isaac's own setting from 2 Dec already used 384." },
+  { id: "L-082", g: "voice", title: "Agent file leak: time until it fails", value: "1.5 h", where: "Pi", kind: "gotcha", date: "4 Dec 04:15", report: "evidence", tags: ["ui"],
+    claim: "Each thermistor read leaked one file; after about 1.5 h the agents lost temperatures",
+    ev: [["docs/TODO.md", "repo", "docs/TODO.md"], ["voice-mode REPORT.md", "repo", "docs/design-memos/voice-mode/REPORT.md"]], thread: ["Build voice mode UI and Fred commands", "4 Dec"],
+    note: "Fixed and redeployed to the four FrEDs at 04:20." },
+  { id: "L-083", g: "voice", title: "Needle as the voice command model", value: "Dead end", where: "jarvis", kind: "dead end", status: "dead end", date: "4 Dec 03:29", tags: ["voice"], replacedBy: "L-005",
+    claim: "Needle 2 got 12 of 20 of our phrases and invented machines; Needle 3 scored 18% on 112",
+    noticed: "Hung suggested trying it", ev: [["MODEL-RANKING.md", "hub copy", "worktree voice-mode: docs/design-memos/voice-mode/MODEL-RANKING.md"]],
+    thread: ["Build voice mode UI and Fred commands", "4 Dec"] },
+  { id: "L-084", g: "voice", title: "Voice control starts switched off", value: "Decided", where: "Decided", kind: "decision", date: "4 Dec 03:02", tags: ["voice", "ui"],
+    claim: "Voice control and start-by-voice start off; Stop, STOP ALL and status always work",
+    ev: [["docs/DECISIONS.md, 4 Dec row", "repo", "docs/DECISIONS.md"]], thread: ["Build voice mode UI and Fred commands", "4 Dec"], note: "Hung asked for \"default off\"." },
+  { id: "L-085", g: "voice", title: "Automatic code review of the site", value: "4 bugs", where: "jarvis", kind: "measured", date: "3 Dec", tags: ["ui"],
+    claim: "The automatic review found 4 real bugs, then a Stop/Start race; tests went 24 → 32",
+    ev: [["fleet/tests/test_fleet.py", "repo", "fleet/tests/test_fleet.py"]], thread: ["FrED team website, dashboard & unified control interface", "3 Dec"] },
+  // ----- Pis, network, how we work
+  { id: "L-100", g: "pis", title: "Packets eduroam drops between Wi-Fi", value: "> 1,200 bytes", where: "Pi", kind: "gotcha", date: "3 Dec",
+    claim: "eduroam drops packets over ~1,200 bytes between Wi-Fi devices; a 1,100 cap fixed it",
+    hist: [["3 Dec", "the browser's secure DNS", "Calculated", "first guess; Chrome was already on OS default"]], why: "Tailscale ping by size: 1,150 bytes OK, 1,250 lost",
+    ev: [["fleet/README.md, troubleshooting", "repo", "fleet/README.md"], ["knowledge base entry", "jarvis only", "Jarvis/knowledge/2026-12-03-eduroam-drops-large-packets.md"]],
+    thread: ["FrED team website, dashboard & unified control interface", "3 Dec"], note: "Re-check after every Tailscale update." },
+  { id: "L-101", g: "pis", title: "Wired switch gives no addresses", value: "Trap", where: "Pi", kind: "gotcha", date: "2 Dec",
+    claim: "The switch hands out no addresses, so each wired port cycled; fixed addresses stopped it",
+    ev: [["docs/WIRING.md", "repo", "docs/WIRING.md"]], thread: ["Wire Up and Connect Fred", "2 Dec"] },
+  { id: "L-102", g: "pis", title: "Stock FrED software on Trixie", value: "Works", where: "Pi", kind: "measured", date: "1 Dec",
+    claim: "On Trixie (Python 3.13) RPi.GPIO 0.7.1 builds and every stock FrED library imports",
+    hist: [["1 Dec", "use Bookworm: Trixie breaks RPi.GPIO", "Calculated", "the warning came from Python 3.14 on the desktop"]], why: "Built and imported on hung-pi",
+    ev: [["Wire Up and Connect Fred", "thread only", "chat, 1 Dec"]], thread: ["Wire Up and Connect Fred", "1 Dec"] },
+  { id: "L-103", g: "pis", title: "Sessions colliding on the shared Pis", value: "Trap", where: "Pi", kind: "gotcha", date: "3 Dec 23:54",
+    claim: "Another session's cleanup killed a test's loggers and overwrote its prompt; now one queue",
+    ev: [["thread-results.md (round 2 thrown out)", "hub copy", "fred-llm/q9b/pi-results/threads-20261203-2311-r234/thread-results.md"]],
+    thread: ["Raspberry Pi GPU Availability Question", "3–4 Dec"] },
+  { id: "L-104", g: "pis", title: "Build time, 3.5-bit format, 4 agents", value: "33 min", where: "jarvis", kind: "measured", date: "3 Dec 21:46",
+    claim: "The 3.5-bit format, guessed at weeks of work, took four agents 33 minutes",
+    hist: [["3 Dec 20:06", "weeks of work", "Calculated", "first guess"], ["3 Dec", "about 3½ days", "Calculated", "second guess"], ["3 Dec", "half a day", "Calculated", "after the plan"]],
+    why: "Four builders at once, 21:13–21:46", ev: [["BUILD_TIMES.md (branch llm/dllama-3p5bit)", "jarvis only", "docs/BUILD_TIMES.md"]],
+    thread: ["3.5-bit Qwen3.8-27B on 4 Pis", "3 Dec"] },
+  { id: "L-105", g: "pis", title: "Teammates who can open the site", value: "0 of 3", where: "", kind: "open question", status: "open", date: "4 Dec",
+    claim: "host-pi isn't shared with the teammates yet, and their roles haven't been checked",
+    ev: [["docs/TODO.md", "repo", "docs/TODO.md"]], thread: ["Team website link request", "4 Dec"] },
+  { id: "L-106", g: "pis", title: "jarvis froze when all jobs resumed", value: "Trap", where: "jarvis", kind: "gotcha", date: "4 Dec 03:20",
+    claim: "After a usage reset, 12 sessions and 3 GPU models resumed at once and jarvis froze",
+    ev: [["olmicro REPORT.md (caveats)", "hub copy", "fred-llm/olmicro/results/REPORT.md"]], thread: ["Missing /loop command", "4 Dec"],
+    note: "Since then: at most 2 GPU processes, 2.5 GB kept free." },
+  { id: "L-107", g: "pis", title: "A plan written from one thread only", value: "Trap", where: "", kind: "gotcha", date: "4 Dec 00:45",
+    claim: "A plan from one thread was stale: other threads had renamed the hub and opened 3 PRs",
+    noticed: "Hung: \"are you sure this plan is up to date?\"", ev: [["FrED team website thread", "thread only", "chat, 4 Dec 00:45"]],
+    thread: ["FrED team website, dashboard & unified control interface", "4 Dec"] },
+];
+const CHARTS = {
+  tier2: { cap: "Simulated answer key v2, 50 questions. Drawn from tree-baseline/COMPARISON.md.", max: 50, unit: " of 50",
+    bars: [["Decision tree (depth 8)", 46, "hi"], ["Qwen3.5 27B, 4-bit", 45], ["Qwen3.5 0.8B, 4-bit", 29], ["Olmicro 2.7B", 26], ["Qwen3.5 9B, 4-bit", 23], ["Always \"hold and call\"", 20, "base"]] },
+  threads: { cap: "Thread-count test, 3 Dec, 4 Pis, writing speed. Drawn from thread-results.md.", max: 2.6, unit: " tokens/s", dec: 2,
+    bars: [["1 thread", 1.24], ["2 threads", 2.16], ["3 threads", 2.33, "hi"], ["4 threads", 2.21]] },
+  gpu: { cap: "hung-pi, 4 Dec, reading memory. Drawn from gpu/BENCHMARKS.md §1.", max: 7, unit: " GB/s", dec: 2,
+    bars: [["CPU alone", 4.11, "base"], ["GPU alone", 5.24], ["CPU and GPU together", 6.34, "hi"]] },
+  voice: { cap: "112 new voice lines, jarvis, 4 Dec. Drawn from MODEL-RANKING.md.", max: 100, unit: "%",
+    bars: [["Rules alone (running now)", 79, "base"], ["Qwen3.5 27B + rules veto", 91, "hi"], ["Gemma 4 26B-A4B + veto", 88], ["Best that fits host-pi", 52]] },
+};
+const KEY = "fred-learnings-mockup-marks-v2";
+
+// ---------------------------------------------------------------- state
+const S = { filter: "all", tag: null, q: "", open: null, more: {}, sync: "fresh", group: "models" };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { marks = {}; }
+const $ = (id) => document.getElementById(id);
+function save() { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) { /* private mode */ } }
+function mk(id) { return marks[id] || {}; }
+function setMark(id, k, v) { marks[id] = { ...mk(id), [k]: v }; save(); render(); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(text, cls, title, fn) { const b = el("button", cls || "hb", text); b.type = "button"; if (title) b.title = title; if (fn) b.addEventListener("click", fn); return b; }
+let toastTimer = null;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200); }
+
+const WORDS = ["Decided", "Trap", "Dead end", "Open", "Works", "Fails"];
+const isWord = (f) => WORDS.includes(f.value);
+const isOpen = (f) => f.status === "open";
+const isPick = (f) => (mk(f.id).pick !== undefined ? mk(f.id).pick : !!f.report);
+const isKept = (f) => !!mk(f.id).keep;
+const isFlag = (f) => !!mk(f.id).flag;
+function when(f) {   // "4 Dec 10:36" -> a sortable number
+  const m = /^(\d{1,2}) (Nov|Dec)(?: (\d{1,2}):(\d{2}))?/.exec(f.date) || [];
+  return (((m[2] === "Nov" ? 11 : 12) * 40 + (+m[1] || 0)) * 24 + (+m[3] || 0)) * 60 + (+m[4] || 0);
+}
+const newest = (a, b) => when(b) - when(a);
+const WHERE_TIP = { Pi: "Measured on our Pis", jarvis: "Measured on jarvis", Simulated: "From the simulator, not a real FrED",
+  Calculated: "Calculated or estimated, not measured", "real FrED": "Seen on a real FrED", web: "Published results, not ours", Decided: "A decision" };
+function lamp(f) {
+  if (isFlag(f)) return ["flagged", "Flagged by Hung: needs fixing"];
+  if (isKept(f)) return ["kept", "Kept by Hung"];
+  if (isPick(f)) return ["pick", "Report pick waiting for Hung's Keep"];
+  return ["model", "Written by a model, not checked (Keep is asked only for report picks)"];
+}
+function matches(f) {
+  if (S.filter === "report" && !isPick(f)) return false;
+  if (S.filter === "open" && !isOpen(f)) return false;
+  if (S.filter === "flagged" && !isFlag(f)) return false;
+  if (S.tag && !(f.tags || []).includes(S.tag)) return false;
+  if (S.q) {
+    const hay = (f.title + " " + f.claim + " " + f.value + " " + f.where + " " + f.id).toLowerCase();
+    if (!hay.includes(S.q.toLowerCase())) return false;
+  }
+  return true;
+}
+// Six cards: up to 3 report picks (newest first), then the newest open question, then the newest changes.
+// A flagged finding leaves the six (it shows under the Flagged filter and in "N more").
+function pickSix(list) {
+  const ok = S.filter === "flagged" ? list.slice() : list.filter((f) => !isFlag(f));
+  const picks = ok.filter(isPick).sort(newest).slice(0, 3);
+  const rest = ok.filter((f) => !picks.includes(f));
+  const open = rest.filter(isOpen).sort(newest).slice(0, 1);
+  const first = [...picks, ...open, ...rest.filter((f) => !open.includes(f)).sort(newest)].slice(0, 6);
+  return [first, list.filter((f) => !first.includes(f)).sort(newest)];
+}
+
+// ---------------------------------------------------------------- header line and filters
+function renderHead() {
+  const picks = D.filter(isPick), kept = picks.filter(isKept).length, open = D.filter(isOpen).length;
+  const h = $("lhead"); h.replaceChildren();
+  const c = el("span", "count");
+  const b = el("b", null, `${kept} of ${picks.length} report picks kept`);
+  b.title = "Hung's Keep is asked only for report picks; other findings stay marked as written by a model";
+  c.append(b, ` · ${D.length} findings · ${open} open · `);
+  h.append(c);
+  const tip = "Time of the last copy of the findings from jarvis to host-pi (a sample time in this mockup)";
+  if (S.sync === "fresh") { const s = el("span", "dim", "synced 2 h ago"); s.title = tip; h.append(s); }
+  if (S.sync === "stale") { const s = el("span", "chip stale", "Stale"); s.title = "The copy on host-pi is over 24 h old; newer findings are missing"; h.append(s, el("span", "dim", "synced 26 h ago")); }
+  if (S.sync === "failed") { const s = el("span", "chip fail", "Sync failed"); s.title = "The last copy from jarvis failed; showing the last good copy"; h.append(s, el("span", "dim", "last good copy 3 h ago")); }
+  if (S.sync === "held back") { const s = el("span", "chip held", "2 held back"); s.title = "2 findings failed the lint on jarvis and were not copied; fix them there"; h.append(el("span", "dim", "synced 2 h ago"), s); }
+}
+function renderFilters() {
+  const box = $("filters");
+  const keepSearch = box.querySelector("input");
+  box.replaceChildren();
+  const fdefs = [["all", "All", D.length, "Every finding"], ["report", "Report", D.filter(isPick).length, "Report picks: suggested by the survey or added by Hung"],
+    ["changed", "Changed this week", D.length, "Findings added or corrected since 28 Nov"], ["open", "Open", D.filter(isOpen).length, "Open questions still to test"],
+    ["flagged", "Flagged", D.filter(isFlag).length, "Findings Hung flagged as wrong or needing a fix"]];
+  for (const [k, label, n, t] of fdefs) {
+    const b = btn(`${label} ${n}`, "hb" + (S.filter === k ? " on" : ""), t, () => { S.filter = k; render(); });
+    b.setAttribute("aria-pressed", S.filter === k ? "true" : "false");
+    box.append(b);
+  }
+  box.append(el("span", "sep"));
+  for (const t of TAGS) {
+    const n = D.filter((f) => (f.tags || []).includes(t)).length;
+    const b = btn(`${t} ${n}`, "hb ghost" + (S.tag === t ? " on" : ""), `Findings tagged "${t}" (a part with too few findings for its own column)`, () => { S.tag = S.tag === t ? null : t; render(); });
+    b.setAttribute("aria-pressed", S.tag === t ? "true" : "false");
+    box.append(b);
+  }
+  const inp = keepSearch || el("input");
+  inp.type = "search"; inp.placeholder = "Search findings"; inp.setAttribute("aria-label", "Search findings");
+  if (!keepSearch) inp.addEventListener("input", () => { S.q = inp.value; renderBoard(); });
+  box.append(inp);
+}
+
+// ---------------------------------------------------------------- board
+function card(f) {
+  const [lc, lt] = lamp(f);
+  const b = el("button", "card" + (S.open === f.id ? " sel" : ""));
+  b.type = "button"; b.title = f.claim;
+  const l1 = el("span", "l1");
+  const dot = el("span", "lamp " + lc); dot.title = lt;
+  const v = el("span", isWord(f) ? "v word" : "v", f.value);
+  const w = el("span", "w", f.where === "Decided" ? "" : f.where || "");
+  w.title = WHERE_TIP[f.where] || "";
+  l1.append(dot, v, w);
+  const t = el("span", "t", f.title);
+  const n = (f.hist || []).length;
+  if (n) { const c = el("span", "c", `↺${n}`); c.title = `Corrected ${n} time${n > 1 ? "s" : ""}; last on ${f.date}`; t.append(" ", c); }
+  if (!isWord(f) && f.status) t.append(" ", el("span", "c", `· ${f.status}`));
+  b.append(l1, t);
+  b.addEventListener("click", () => openFinding(S.open === f.id ? null : f.id));
+  return b;
+}
+function renderBoard() {
+  const board = $("board");
+  board.replaceChildren();
+  const narrow = window.matchMedia("(max-width: 899px)").matches;
+  const gb = $("groupbar");
+  gb.hidden = !narrow;
+  if (narrow) gb.replaceChildren(...GROUPS.map(([g, name]) => btn(name, "hb" + (S.group === g ? " on" : ""), "Show this column", () => { S.group = g; renderBoard(); })));
+  for (const [g, name] of GROUPS) {
+    if (narrow && g !== S.group) continue;
+    const all = D.filter((f) => f.g === g);
+    const shown = all.filter(matches);
+    const [first, rest] = pickSix(shown);
+    const p = el("section", "pnl");
+    p.setAttribute("aria-label", name);
+    const gh = el("div", "gh");
+    const l = el("span", "lbl", name); l.title = name;
+    const openN = all.filter(isOpen).length;
+    gh.append(l, el("span", "gcount", `${all.length} findings${openN ? ` · ${openN} open` : ""}`));
+    p.append(gh);
+    if (!shown.length) { p.append(el("div", "empty", "Nothing matches here.")); board.append(p); continue; }
+    const list = S.more[g] ? [...first, ...rest] : first;
+    for (const f of list) { p.append(card(f)); if (narrow && S.open === f.id) p.append(detailEl(f)); }
+    if (rest.length) p.append(btn(S.more[g] ? "Show fewer" : `${rest.length} more`, "hb ghost more", "Show every finding in this column", () => { S.more[g] = !S.more[g]; renderBoard(); }));
+    board.append(p);
+  }
+  const det = $("detail");
+  if (S.open && !narrow) { const f = D.find((x) => x.id === S.open); det.replaceChildren(...detailEl(f).childNodes); det.hidden = false; }
+  else det.hidden = true;
+}
+
+// ---------------------------------------------------------------- expanded finding
+function chartSvg(key) {
+  const c = CHARTS[key];
+  const W = 520, rowH = 30, left = 190, top = 6, H = top + c.bars.length * rowH + 22;
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg");
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.setAttribute("role", "img");
+  const ttl = document.createElementNS(ns, "title"); ttl.textContent = c.cap; s.append(ttl);
+  const axis = document.createElementNS(ns, "line");
+  axis.setAttribute("x1", left); axis.setAttribute("x2", left); axis.setAttribute("y1", 0); axis.setAttribute("y2", H - 18); axis.setAttribute("class", "caxis"); s.append(axis);
+  c.bars.forEach(([label, val, kind], i) => {
+    const y = top + i * rowH;
+    const t = document.createElementNS(ns, "text"); t.setAttribute("x", left - 8); t.setAttribute("y", y + 15); t.setAttribute("text-anchor", "end"); t.setAttribute("class", "ctext"); t.textContent = label; s.append(t);
+    const r = document.createElementNS(ns, "rect"); const w = Math.max(2, (val / c.max) * (W - left - 115));
+    r.setAttribute("x", left + 1); r.setAttribute("y", y + 4); r.setAttribute("width", w.toFixed(1)); r.setAttribute("height", 16); r.setAttribute("class", "bar" + (kind ? " " + kind : "")); s.append(r);
+    const v = document.createElementNS(ns, "text"); v.setAttribute("x", left + w + 6); v.setAttribute("y", y + 16); v.setAttribute("class", "cval");
+    v.textContent = (c.dec ? val.toFixed(c.dec) : String(val)) + c.unit; s.append(v);
+  });
+  return s;
+}
+function detailEl(f) {
+  const m = mk(f.id);
+  const box = el("div");
+  const top = el("div", "dtop");
+  const tt = el("div", "dtitle");
+  tt.append(el("div", "lbl", `${f.id} · ${GROUPS.find((g) => g[0] === f.g)[1]} · ${f.kind}`));
+  tt.append(el("h2", null, f.claim));
+  const meta = [isWord(f) ? f.value : `${f.value}${f.where && f.where !== "Decided" ? " · " + f.where : ""}`, f.date];
+  if (f.status) meta.push(f.status);
+  if (f.state) meta.push(f.state);
+  meta.push(lamp(f)[1].toLowerCase());
+  tt.append(el("div", "dmeta", meta.join(" · ")));
+  const bs = el("div", "dbtns");
+  const pick = isPick(f);
+  bs.append(
+    btn(m.keep ? "Kept (undo)" : "Keep", "hb" + (m.keep ? " on" : ""), "Hung only: I've checked this finding", () => setMark(f.id, "keep", !m.keep)),
+    btn(m.flag ? "Flagged (undo)" : "Flag", "hb" + (m.flag ? " on" : ""), "Hung only: this finding is wrong or needs a fix; it leaves the first six", () => setMark(f.id, "flag", !m.flag)),
+    btn(pick ? "Remove from report" : "Add to report", "hb", "Hung only: report picks sit at the top of their column and go in the report pack", () => setMark(f.id, "pick", !pick)),
+    btn("Copy L-id", "hb ghost", "Copy the id to cite this finding in the report", () => {
+      const done = () => toast(`Copied ${f.id}. Cite it in the summary next to the number.`);
+      try { navigator.clipboard.writeText(f.id).then(done, () => toast(`Copy by hand: ${f.id}`)); } catch (e) { toast(`Copy by hand: ${f.id}`); }
+    }),
+    btn("Close", "hb ghost", "Close this finding", () => openFinding(null)));
+  top.append(tt, bs);
+  box.append(top);
+  const body = el("div", "dbody");
+  const left = el("div");
+  const vs = el("div", "dsec");
+  vs.append(el("span", "lbl", (f.hist && f.hist.length) ? `How it changed (${f.hist.length + 1} versions)` : "Versions"));
+  const tb = el("table", "hist");
+  const hr = el("tr"); ["When", "Answer", "Where", "Why it changed"].forEach((x) => hr.append(el("th", null, x))); tb.append(hr);
+  const now = el("tr", "now"); [f.date, f.value || "—", f.where || "—", f.why || "current version"].forEach((x) => now.append(el("td", null, x))); tb.append(now);
+  (f.hist || []).slice().reverse().forEach((hh) => { const r = el("tr", "old"); hh.forEach((x) => r.append(el("td", null, x))); tb.append(r); });
+  vs.append(tb);
+  if (f.noticed) vs.append(el("p", "note", `Noticed by ${f.noticed}`));
+  if (f.replacedBy) { const rb = btn(`Replaced by ${f.replacedBy}`, "hb ghost", "Open the finding that took its place", () => openFinding(f.replacedBy)); const pp = el("p", "note"); pp.append("Dead end. ", rb); vs.append(pp); }
+  if (f.note) vs.append(el("p", "note", f.note));
+  left.append(vs);
+  const es = el("div", "dsec");
+  es.append(el("span", "lbl", "Evidence"));
+  for (const [label, where, path] of f.ev || []) {
+    const b = el("button", "ev"); b.type = "button";
+    b.append(el("span", where === "hub copy" || where === "repo" ? "where" : "where jarvis", where), el("span", null, label), el("span", "path", path));
+    b.title = where === "hub copy" ? "Opens the copy on the hub" : where === "repo" ? "Opens the file in the repo (GitHub)" : where === "jarvis only" ? "Too big, private or uncommitted: the path on jarvis, shown as text" : "Only in the chat: thread title and time";
+    b.addEventListener("click", () => toast(where === "hub copy" ? `Real tab: opens ${label} from the hub's copy.` : where === "repo" ? `Real tab: opens ${label} on GitHub.` : `Not linked: ${where === "jarvis only" ? "the file is on jarvis only" : "it is only in the chat"}.`));
+    es.append(b);
+  }
+  es.append(el("p", "note", `Thread: ${f.thread[0]}, ${f.thread[1]} · written by a model (thread survey)`));
+  es.append(el("p", "addr", `#learnings/${f.id}`));
+  left.append(es);
+  const right = el("div");
+  const cs = el("div", "dsec");
+  cs.append(el("span", "lbl", "Chart (phase 2)"));
+  if (f.chart) {
+    const cb = el("div", "chartbox"); cb.append(chartSvg(f.chart));
+    cb.append(el("div", "cap", `${CHARTS[f.chart].cap} Mockup drawing: in phase 2 the existing chart page appears here.`));
+    cs.append(cb);
+  } else if (f.page) cs.append(el("p", "note", `Phase 2: the existing chart page appears here (${f.page}).`));
+  else cs.append(el("p", "note", "No chart for this finding."));
+  if (f.report && mk(f.id).pick === undefined) cs.append(el("p", "note", `Suggested for the report (${f.report}) by the thread survey. Keep confirms it; "Remove from report" drops it.`));
+  right.append(cs);
+  body.append(left, right);
+  box.append(body);
+  return box;
+}
+function openFinding(id) {
+  S.open = id;
+  if (id) S.group = (D.find((f) => f.id === id) || {}).g || S.group;
+  const want = id ? `#learnings/${id}` : "#learnings";
+  if (location.hash !== want) history.replaceState(null, "", want);
+  render();
+  if (id) { const d = $("detail"); if (!d.hidden) d.scrollIntoView({ block: "nearest" }); }
+}
+
+// ---------------------------------------------------------------- wiring
+function render() { $("sync-cycle").textContent = `Sync state: ${S.sync}`; renderHead(); renderFilters(); renderBoard(); }
+function fromHash() {
+  const m = /^#learnings\/(L-\d{3})$/.exec(location.hash);
+  S.open = m && D.some((f) => f.id === m[1]) ? m[1] : null;
+  if (S.open) S.group = D.find((f) => f.id === S.open).g;
+}
+$("sync-cycle").addEventListener("click", () => { S.sync = { fresh: "stale", stale: "failed", failed: "held back", "held back": "fresh" }[S.sync]; render(); });
+$("mk-i").addEventListener("click", () => { $("mk-info").hidden = !$("mk-info").hidden; });
+$("mk-reset").addEventListener("click", () => { marks = {}; save(); render(); toast("Marks cleared."); });
+$("stopall").addEventListener("click", () => toast("Mockup: STOP ALL is not wired here. On the real site it is one press, always visible."));
+for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => { if (t.dataset.tab !== "Learnings") toast(`Mockup: only the Learnings tab is drawn (${t.dataset.tab} is the real site's).`); });
+for (const b of document.querySelectorAll(".vb")) b.addEventListener("click", () => toast("Mockup: the Copilot bar stays on every tab; not wired here."));
+window.addEventListener("hashchange", () => { fromHash(); render(); });
+window.matchMedia("(max-width: 899px)").addEventListener("change", renderBoard);
+fromHash();
+render();
+</script>
+</body>
+</html>

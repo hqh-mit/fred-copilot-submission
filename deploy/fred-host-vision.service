@@ -1,0 +1,53 @@
+# fred-host-vision: fibre-diameter measurement on host-pi for FrED Pis running a model (fleet/hub/host_vision.py).
+# NOT installed or enabled by deploy/deploy_fleet.sh yet. Only needed in the "shared" and "own" model modes, when
+# fred-core sends camera frames instead of measuring the diameter itself.
+# When installed, @FRED_PYTHON@ becomes a python that has OpenCV, numpy and paho-mqtt (e.g. /usr/bin/python3 with
+# the python3-opencv and python3-paho-mqtt packages).
+#
+# A separate service from fred-hub so OpenCV's memory and CPU stay out of the dashboard process. Same system user,
+# env file (broker password for the "hub" login) and hardening as fred-hub.service; it needs no database and no
+# web port. Nice=5 so the hub, kiosk and voice win when host-pi is busy.
+
+[Unit]
+Description=FrED host vision (measures fibre diameter from FrED camera frames)
+Documentation=file:///opt/fred-fleet/fleet/hub/host_vision.py
+After=network.target mosquitto.service
+Wants=mosquitto.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=fred-hub
+Group=fred-hub
+EnvironmentFile=/etc/fred-fleet/hub.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStart=@FRED_PYTHON@ -m fleet.hub.host_vision
+Restart=always
+RestartSec=3
+Nice=5
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

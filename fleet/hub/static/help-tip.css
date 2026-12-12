@@ -1,0 +1,169 @@
+/* Contextual (?) help circles and floating portal popovers (desktop + mobile + 800x480 kiosk). */
+.htip-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.1875rem;
+  height: 1.1875rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line2);
+  background: rgba(var(--line-rgb), .07);
+  color: var(--lbl);
+  font: 700 0.72rem/1 var(--mono);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background .12s, border-color .12s, color .12s, box-shadow .12s;
+}
+.htip-btn::after {
+  /* Generous invisible tap target without altering compact layout */
+  content: "";
+  position: absolute;
+  inset: -0.45rem;
+}
+.htip-btn:hover,
+.htip-btn[aria-expanded="true"] {
+  background: rgba(var(--line-rgb), .2);
+  border-color: var(--now);
+  color: var(--now);
+  box-shadow: 0 0 0 2px rgba(var(--line-rgb), .18);
+}
+.htip-btn:focus-visible {
+  outline: 2px solid var(--now);
+  outline-offset: 2px;
+}
+
+.htip-pop {
+  position: fixed;
+  z-index: 260;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: min(26rem, calc(100vh - 2rem));
+  overflow-y: auto;
+  padding: 0.75rem 0.875rem 0.8125rem;
+  background: #0a1215;
+  color: var(--txt);
+  border: 1px solid rgba(var(--line-rgb), .48);
+  box-shadow: 0 0.875rem 2.25rem rgba(0, 0, 0, .72), 0 0 0 1px rgba(0, 0, 0, .6);
+  font: 0.875rem/1.45 var(--sans);
+  text-align: left;
+}
+.htip-pop::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--now), rgba(var(--line-rgb), .2));
+  pointer-events: none;
+}
+
+.htip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4375rem;
+}
+.htip-titlewrap { min-width: 0; }
+.htip-tag {
+  font: 600 0.6562rem/1.1 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--lbl);
+  margin-bottom: 0.25rem;
+}
+.htip-title {
+  margin: 0;
+  font: 650 0.9688rem/1.25 var(--sans);
+  color: #f4fbfc;
+}
+.htip-close {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line2);
+  background: rgba(var(--line-rgb), .06);
+  color: var(--mut);
+  font: 600 1rem/1 var(--sans);
+  cursor: pointer;
+}
+.htip-close:hover {
+  color: var(--now);
+  border-color: var(--now);
+  background: rgba(var(--line-rgb), .16);
+}
+
+.htip-body p {
+  margin: 0 0 0.45rem;
+  color: var(--txt);
+}
+.htip-body p:last-child { margin-bottom: 0; }
+
+.htip-list {
+  margin: 0.45rem 0 0.25rem;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+}
+.htip-list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.45rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--mut);
+}
+.htip-list b {
+  font: 600 0.7812rem/1.35 var(--mono);
+  color: var(--txt);
+  white-space: nowrap;
+}
+
+.htip-note {
+  margin-top: 0.55rem;
+  padding: 0.4375rem 0.5625rem;
+  border-left: 2px solid var(--amb);
+  background: rgba(var(--amb-rgb), .08);
+  color: #f6e4c4;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.htip-note.info {
+  border-left-color: var(--now);
+  background: rgba(var(--line-rgb), .08);
+  color: #d8f2f5;
+}
+
+/* Kiosk & coarse touchscreens: slightly larger visible circle & comfortably sized popover */
+html.kiosk .htip-btn {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.85rem;
+}
+html.kiosk .htip-pop {
+  width: min(26rem, calc(100vw - 1rem));
+  max-height: calc(100vh - 5rem);
+  font-size: 0.92rem;
+}
+html.kiosk .htip-close {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.2rem;
+}
+@media (pointer: coarse) {
+  .htip-btn {
+    width: 1.45rem;
+    height: 1.45rem;
+    font-size: 0.82rem;
+  }
+  .htip-close {
+    width: 2rem;
+    height: 2rem;
+  }
+}

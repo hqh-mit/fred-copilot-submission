@@ -1,0 +1,21 @@
+see,causes,separate,response,tiers
+Temperature reads exactly 0,"H1, H2, E3",Unplug the 12 V first. Then measure the thermistor with a meter: about 100 kohm at room temperature is good,Cut the heater at once,"Yes, with the cutoff (not built yet)"
+Temperature below setpoint and duty high,"H3, H4, H6, H8, E1, M1",Second thermistor or a contact probe on the block. Block hot but reading low = H3 or H4. Block cold = H6 or E1,Cut the heater after 60 s with no rise,Partly. Needs the second thermistor
+"Temperature above setpoint, duty near 0","H7, S1, S4, H10",Wait 60 s. Falling = overshoot (H10). Still rising = H7 or a stuck pin,Cut the 12 V supply,"Yes, if the app is still running"
+Temperature or log rows frozen,"S2, S5, O4, O5, N7",Pop-up on screen = S2. Time jumped = O5. Only add-on sensors frozen = N7,Cut the 12 V supply if the heater was on,Only with a separate watchdog
+"Diameter steadily too thick, commands normal","P1, P2, V4, F5, M4",Measure the wound fiber with calipers. Fiber on target = camera (V4). Really thick = slip or stick,"One correction, then check with calipers",No. P1 and V4 look identical in the log
+"Diameter steadily too thin, commands normal","F1, F3, F4, F5, M3, V4","Calipers first. Then look: is the stick moving, is it running out, is the gear clean","One correction, then look at the feed",No. F3 and V4 look identical in the log
+Diameter thins slowly over a long run,"P5, M3, H11, N1, S6",Steady and repeatable from a fresh spool = P5. Duty moving too = N1,Small spool-down step,Partly. P5 can be calculated
+Diameter drops to 0,"P7, P8, V1, V2, F4, P6","Spool current also drops = break (P7). Current normal = camera (V1, V2). Image shows no fiber = P8","Stop feed, hold, call a person","Yes, with the current sensor"
+Regular wave in diameter,"P4, M6, V8, R4, P2, V10",Change spool speed. Period changes with 60/RPM = P4. Period of a pulley turn = R4. Starts after an action = V10,Hold settings,Partly. Needs the wave period in the detector
+"Diameter more variable, average normal","C1, C2, N2, M5, M6, E9",Feel the airflow at the fiber. Noise only while motors run = E9,Fan up one step,No fan sensor today
+Single spikes,"V3, M5, N8, R4",One sample only = reading. Several samples and visible on the fiber = real,Ignore one sample,"Yes, with a median filter"
+Spool RPM reads 0,"P3, P6, P11, E1","Look at the spool. Spinning fast = encoder (P3, P11). Not moving = stall (P6) or no power (E1)",Stop spool and feed,"Yes, with duty and current"
+"Heater, fan and motors all weak or dead","E1, E5",Check the 12 V supply. The Pi can still be running,"Unplug, look in the drawer","Yes, by comparing signals"
+All four machines drift together,"N1, V7, L6, C4",Room temperature moved = N1. Lights changed = V7. Someone changed the recipe = C4,No machine change. Ask a person,"Only tier 3, with 3 or more machines logging"
+"Action logged as done, nothing changes","S13, T7, F7, S2",Read the setting back from the machine,"Hold, call a person","Yes, with read-back"
+Corrections keep going the same way,"A3, V4, T6, T1",Calipers,"Stop after 3, call a person","Yes, with a counter"
+Setting changed and nobody asked,"W4, Q2, Q5, Y1, U4, T7",Action log: source and time,"Hold, go to local control","Yes, if every command has a source and an ID"
+App window is gone,"S3, S4, V6, O3, E2",Is a python process still running? Yes = S3. No = S4 and the pin state is unknown,Cut the 12 V supply,Only with a separate watchdog
+Pi does not answer,"W1, W2, E2, O1, O4, W6","Light on the Ethernet port, then try a screen and keyboard",Cut the 12 V supply if the heater was on,No
+Results look too good or show no difference,"D7, X7, X5, X1, T8",Check what the model was given. Check the fiber with calipers,Do not report yet,No. People must check

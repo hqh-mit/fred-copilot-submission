@@ -1,0 +1,66 @@
+# fred-core: the headless FrED core on one FrED Pi (fleet/core/fred_core.py, contract in fleet/core/api.py).
+# NOT installed or enabled by deploy/deploy_fleet.sh yet: Hung decides when it replaces the stock app.
+# When installed, @FRED_PYTHON@ becomes the owner's fred-venv python (RPi.GPIO, Blinka, spidev, OpenCV).
+# Never run it at the same time as the stock FrED app: both drive the same pins and SPI bus. fred-core exits with 75
+# at start while the stock app (fred-device/main.py) runs (fleet/core/preflight.py), and systemd doesn't restart it
+# on 75: start it by hand once the stock app has stopped. Any other exit (a crash) still restarts it.
+# Watchdog: fred-core sends WATCHDOG=1 after every good control tick (fleet/core/sdnotify.py). If the loop hangs or
+# every tick fails for WatchdogSec, systemd kills it and ExecStopPost drives the output pins low; RPi.GPIO's
+# software PWM would otherwise keep the heater at its last duty.
+#
+# Runs as root for GPIO, SPI and the camera. Pinned to CPU core 0 at a higher priority, so the LLM can have
+# cores 1-3 without slowing the temperature loop.
+# The heater, spool, fan and step pins are driven LOW by pinctrl before the core starts and after it stops,
+# for any reason (crash, kill, Stop): the outputs stay off even if Python dies without cleaning up. The one
+# exception: while the stock app runs, those pins are its pins, so pinctrl is skipped (the check exits 75). Any other
+# result of the check, a broken Python included, still runs pinctrl. ($$? is the shell's $? in a unit file.)
+# A latched trip is kept in /var/lib/fred-core/trip.json (StateDirectory), so a restart keeps it latched.
+# Hardening is the same as fred-agent.service; none of these block /dev/gpiochip*, /dev/gpiomem, /dev/spidev0.0 or
+# /dev/video0. Left out on purpose, as in fred-agent.service: PrivateDevices, DevicePolicy, ProtectClock,
+# ProtectKernelTunables (RPi.GPIO and Blinka may use /sys). RestrictRealtime stays: Nice is not realtime.
+
+[Unit]
+Description=FrED core (headless heater, motors, temperature loop and safety guard)
+Documentation=file:///opt/fred-fleet/fleet/core/api.py
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=2
+User=root
+EnvironmentFile=/etc/fred-fleet/agent.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStartPre=/bin/sh -c '@FRED_PYTHON@ -m fleet.core.preflight --check-stock-app; [ $$? -eq 75 ] || exec /usr/bin/pinctrl set 5,6,13,20 op dl'
+ExecStart=@FRED_PYTHON@ -m fleet.core.fred_core
+ExecStopPost=/bin/sh -c '@FRED_PYTHON@ -m fleet.core.preflight --check-stock-app; [ $$? -eq 75 ] || exec /usr/bin/pinctrl set 5,6,13,20 op dl'
+Restart=always
+RestartSec=2
+# Don't restart on 78 (the hub, FRED_MACHINE=0: no machine there) or 75 (the stock FrED app is running).
+RestartPreventExitStatus=75 78
+StateDirectory=fred-core
+StateDirectoryMode=0700
+TimeoutStopSec=5
+CPUAffinity=0
+Nice=-10
+
+# Hardening that leaves the hardware alone.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Ignored on Raspberry Pi OS until cgroup_enable=memory is on the kernel command line (see fred-model.slice).
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

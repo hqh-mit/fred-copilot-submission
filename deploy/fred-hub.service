@@ -1,0 +1,53 @@
+# fred-hub: the FrED fleet hub on host-pi (see fleet/README.md).
+# Installed by deploy/deploy_fleet.sh to /etc/systemd/system/fred-hub.service.
+#
+# Runs as its own system user "fred-hub" (no login, no home, no sudo), not as the host-user
+# desktop login: the hub only needs its database in /var/lib/fred-hub and read access to
+# roles.toml and the docs, so a bug in it can't touch the desktop account's files or sudo.
+# Both web doors listen on 127.0.0.1 only: 8080 reaches the tailnet through `tailscale serve`,
+# 8081 is for the touchscreen kiosk.
+
+[Unit]
+Description=FrED fleet hub (dashboard, team site, kiosk)
+Documentation=file:///opt/fred-fleet/fleet/README.md
+After=network.target mosquitto.service
+Wants=mosquitto.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=fred-hub
+Group=fred-hub
+EnvironmentFile=/etc/fred-fleet/hub.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStart=/usr/bin/python3 -m fleet.hub.hub
+Restart=always
+RestartSec=3
+StateDirectory=fred-hub
+StateDirectoryMode=0750
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

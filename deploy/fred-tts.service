@@ -1,0 +1,58 @@
+# fred-tts: text to speech for voice mode on host-pi (Piper, voice en_US-lessac-medium, behind
+# fleet/voice/tts_server.py). Installed by deploy/deploy_fleet.sh (subcommand "voice") to
+# /etc/systemd/system/fred-tts.service.
+#
+# Runs as its own system user "fred-voice" (no login, no home, no sudo) and listens on 127.0.0.1:8092 only: the hub
+# (fleet/voice/speech.py) is its only client. It can't read /home (ProtectHome=yes), so the deploy copies host-user's
+# Piper venv and the voice into /opt/fred-voice (root-owned, read-only for others); the code is /opt/fred-fleet.
+# The voice stays loaded: 3.3 s to load once, then about 0.7 s per short sentence (lead's check C2, 4 Dec 2026). It
+# says one word before it opens its port, so the hub sees it as up only once it can speak.
+# Nice=5 keeps the hub and the kiosk responsive while it works.
+
+[Unit]
+Description=FrED voice: text to speech (Piper on 127.0.0.1:8092)
+Documentation=file:///opt/fred-fleet/fleet/voice/tts_server.py
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=fred-voice
+Group=fred-voice
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStart=/opt/fred-voice/piper-env/bin/python3 -m fleet.voice.tts_server \
+          --voice /opt/fred-voice/piper/en_US-lessac-medium.onnx --host 127.0.0.1 --port 8092 \
+          --store /var/cache/fred-voice/tts
+# The common replies' audio is kept in /var/cache/fred-voice/tts (fleet/voice/phrase_store.py), so only the first
+# start with a voice makes them; systemd creates the folder for the fred-voice user.
+CacheDirectory=fred-voice/tts
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+Nice=5
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+MemoryMax=500M
+
+[Install]
+WantedBy=multi-user.target

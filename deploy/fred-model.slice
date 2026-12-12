@@ -1,0 +1,30 @@
+# fred-model.slice: keeps the language model (distributed-llama `dllama` root and workers) off CPU core 0 on a
+# FrED Pi, because fred-core is pinned to core 0 (deploy/fred-core.service: CPUAffinity=0, Nice=-10).
+# NOT installed anywhere yet. To install on one FrED Pi (with the owner's OK):
+#   sudo install -m 644 deploy/fred-model.slice /etc/systemd/system/fred-model.slice && sudo systemctl daemon-reload
+#
+# Run dllama inside it (a root or a worker; nothing else about the command changes):
+#   sudo systemd-run --slice=fred-model.slice --unit=fred-dllama-worker --uid=<owner login> \
+#     <path>/dllama worker --port 9999 --nthreads 3
+# Use --nthreads 3 when confined: the slice allows 3 cores, and a 4th thread would only fight for them.
+# Stop it with: sudo systemctl stop fred-dllama-worker
+# Check it with: deploy/fred-model-check.sh (exits non-zero if any dllama process may use core 0).
+#
+# AllowedCPUs needs cgroup v2 (Raspberry Pi OS Bookworm has it) and applies to every process in the slice,
+# including threads dllama starts later, so the model can't spread back onto core 0.
+
+[Unit]
+Description=FrED language model (dllama), confined to CPU cores 1-3
+
+[Slice]
+AllowedCPUs=1-3
+# Default weight is 100. Lower means fred-core and the system get the CPU first if they ever share a core.
+CPUWeight=50
+# A guess to measure, not a measured number. A 4 GB Pi 4 shows about 3.8 GB to Linux; this leaves about 600 MB
+# for fred-core (its own MemoryMax=400M), the fleet agent and the OS. Too small for a model slice bigger than
+# about 3 GB per Pi. Adjust after watching `systemctl status fred-model.slice` (Memory line) during a real run.
+# Checked 4 Dec on hung-pi: Raspberry Pi OS boots with cgroup_disable=memory, so MemoryMax and MemorySwapMax are
+# IGNORED until cgroup_enable=memory is added to /boot/firmware/cmdline.txt and the Pi rebooted. AllowedCPUs works
+# without that (the cpuset controller is on).
+MemoryMax=3200M
+MemorySwapMax=0

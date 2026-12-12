@@ -1,0 +1,27 @@
+/* Spool paper test pages (card.html, trials.html). Colours and buttons come from base.css. */
+#page { max-width: 46rem; }
+.top { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.top .sp { flex: 1; }
+.hb, select { min-height: 44px; }
+select { background: var(--bg); color: var(--txt); border: 1px solid var(--line2); padding: 0 .625rem; font: inherit; }
+.hb.stop { min-width: 7rem; justify-content: center; }
+.pnl { margin-bottom: .75rem; }
+.live { font: 500 1.0625rem var(--mono); }
+.live b { font-size: 1.5rem; }
+.row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .75rem; align-items: center; margin-bottom: .5rem; }
+.row .hb { justify-content: center; }
+.res { font: .875rem var(--mono); color: var(--mut); }
+.res b { color: var(--txt); font-size: 1.125rem; }
+pre { margin: 0 0 .625rem; padding: .625rem .75rem; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: .8125rem/1.45 var(--mono); border: 1px solid var(--line); color: var(--txt); }
+p { margin: .25rem 0 .5rem; }
+.mut { color: var(--mut); font-size: .875rem; }
+.good { color: var(--now); } .bad { color: var(--amb); }
+.acts { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.catch { font-size: 1.125rem; color: var(--amb); }
+a.hb { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.order { font-size: 2rem; font-weight: 600; margin: .25rem 0; } .order.in { color: var(--amb); }
+table { width: 100%; border-collapse: collapse; font: .8125rem var(--mono); }
+th, td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--mut); font-weight: 500; }
+@media (max-width: 640px) { .row { grid-template-columns: 1fr; gap: .25rem; } }

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrED Copilot</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/fred.css">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/fred-panel.css">
+<link rel="stylesheet" href="/static/voice.css">
+<link rel="stylesheet" href="/static/learnings.css">
+<link rel="stylesheet" href="/static/tests.css">
+<link rel="stylesheet" href="/static/doctor.css">
+<link rel="stylesheet" href="/static/storage.css">
+<link rel="stylesheet" href="/static/tier3.css">
+<link rel="stylesheet" href="/static/led-strip.css">
+<link rel="stylesheet" href="/static/ai-line.css">
+<link rel="stylesheet" href="/static/party.css">
+<link rel="stylesheet" href="/static/help-tip.css">
+<link rel="stylesheet" href="/static/help-layer.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<div id="page">
+  <div id="glow" class="topglow g-ok"></div>
+  <div id="lost" class="lost" role="alert" hidden></div>
+  <header id="head" class="head">
+    <div class="brand"><span id="emb"></span><span class="wm">FrED Copilot</span></div>
+    <button id="helpbtn" type="button">?</button>
+    <div id="sit" class="sit">Loading…</div>
+    <div id="who" class="who"></div>
+    <a class="hb" href="/screen" title="Show host-pi's touchscreen layout here">Screen view</a>
+    <button id="partybtn" class="hb party-btn" type="button" aria-pressed="false" title="Party Mode (screen and FrED light sticks, confetti, fanfare; Ctrl+Shift+P)" aria-label="Party Mode"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2v4"/><circle cx="12" cy="14" r="8"/><path d="M4 14h16M12 6c-4 4-4 12 0 16M12 6c4 4 4 12 0 16"/></svg></button>
+    <button class="htip-btn" type="button" data-help="party_mode" aria-label="Help: Party Mode">?</button>
+    <button id="stopall" class="hb stop big" type="button" title="Stops every machine and holds heater, fan, spool and stepper pins low.">STOP ALL</button>
+    <button id="stopall-help" class="htip-btn" type="button" data-help="stop_all" aria-label="Help: STOP ALL">?</button>
+  </header>
+  <nav id="tabs" class="tabs" aria-label="Sections"></nav>
+  <main>
+    <section id="tab-fleet" aria-label="Fleet" hidden></section>
+    <section id="tab-control" aria-label="Control" hidden></section>
+    <section id="tab-fred" aria-label="FrED" hidden></section>
+    <section id="tab-doctor" aria-label="Doctor" hidden></section>
+    <section id="tab-storage" aria-label="Storage" hidden></section>
+    <section id="tab-tier3" aria-label="Tier 3" hidden></section>
+    <section id="tab-team" aria-label="Team" hidden></section>
+    <section id="tab-learnings" aria-label="Learnings" hidden></section>
+    <section id="tab-tests" aria-label="Tests" hidden></section>
+  </main>
+  <div id="voice" class="vbar" aria-label="Copilot: talk or type a command"></div>
+</div>
+</body>
+</html>

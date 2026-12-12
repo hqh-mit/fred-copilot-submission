@@ -1,0 +1,185 @@
+/* Voice mode bar and conversation drawer (voice.js; design: docs/design-memos/voice-mode/SYNTHESIS.md).
+   Jarvis Dash look from base.css tokens only. Colour and movement carry state; nothing under 12 px; 44 px targets. */
+
+html:not(.kiosk) body { padding-bottom: 4.5rem; }
+
+/* Fixed bottom bar: 56 px tall, full width, never covers the header's STOP ALL */
+.vbar { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; z-index: 90;
+  background: var(--bg); border-top: 1px solid var(--line2);
+  box-shadow: 0 -0.5rem 1.5rem rgba(0, 0, 0, .55); }
+.vrow { max-width: 92rem; height: 100%; margin: 0 auto; padding: 0 0.75rem;
+  display: flex; align-items: center; gap: 0.4375rem; min-width: 0; }
+
+/* Every control in the bar and drawer is at least a 44 px touch target */
+.vbar .hb, .vdrawer .hb { min-height: 44px; font-size: 0.875rem; }
+
+/* Talk button: lit while listening, thin level bar along the bottom edge */
+.vtalk { position: relative; overflow: hidden; flex-shrink: 0; min-width: 4.75rem; justify-content: center;
+  padding: 0 0.75rem; }
+.vtalk-ico { width: 1rem; height: 1rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75;
+  stroke-linecap: round; stroke-linejoin: round; }
+.vtalk.vlistening { --c: var(--line-rgb); background: rgba(var(--line-rgb), .24); color: var(--now);
+  box-shadow: inset 0 0 0 1px var(--now); }
+.vtalk.vhearing { --c: var(--line-rgb); color: var(--now); }
+.vlevel { position: absolute; left: 0; right: 0; bottom: 0; height: 0.25rem;
+  background: rgba(var(--line-rgb), .12); pointer-events: none; }
+.vlevel-fill { height: 100%; width: 0; background: var(--now); transition: width 60ms linear; }
+
+/* Target button and anchored machine menu */
+.vtarget-wrap { position: relative; flex-shrink: 0; }
+.vtarget { min-width: 6.25rem; justify-content: space-between; gap: 0.4375rem; }
+.vtarget.vunset { color: var(--mut); }
+.vcaret { font-size: 0.8rem; color: var(--dim); }
+.vmenu { position: absolute; left: 0; bottom: calc(100% + 0.375rem); min-width: 11.5rem; z-index: 105;
+  padding: 0.375rem; background: var(--bg); border: 1px solid var(--line2);
+  box-shadow: 0 -0.5rem 1.5rem rgba(0, 0, 0, .75); display: flex; flex-direction: column; gap: 0.25rem; }
+.vmenu .hb { width: 100%; justify-content: flex-start; gap: 0.5rem; }
+.vmenu .hb.vpicked { background: rgba(var(--line-rgb), .16); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .7); color: var(--now); }
+.vmenu-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex-shrink: 0; background: var(--ok); }
+.vmenu-dot.vdot-run { background: transparent; border: 1.5px solid var(--amb); }
+.vmenu-dot.vdot-off { background: transparent; border: 1.5px solid var(--red); }
+.vmenu-dot.vdot-st { background: transparent; border: 1.5px dashed var(--grey); }
+.vmenu-dot.vdot-arm { background: transparent; border: 1.5px solid var(--sleep); }
+
+/* Text box + Send */
+.vform { flex: 1.4 1 15.5rem; min-width: 8rem; display: flex; align-items: center; gap: 0.375rem; }
+.vinput { flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 0.625rem;
+  background: var(--panel); color: var(--txt); font: 0.875rem/1.2 var(--sans);
+  border: 1px solid var(--line2); border-radius: 0; }
+.vinput::placeholder { color: var(--dim); }
+.vinput:focus { outline: 2px solid var(--now); outline-offset: -1px; border-color: var(--now); }
+.vsend { flex-shrink: 0; padding: 0 0.75rem; }
+
+/* Last turn one-line summary in the bar */
+.vlast { flex: 0 1 13.5rem; min-width: 0; height: 44px; padding: 0 0.5625rem;
+  display: inline-flex; align-items: center; gap: 0.4375rem; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--mut);
+  font: 0.8438rem/1.2 var(--sans); text-align: left; }
+.vlast:hover { border-color: var(--line2); color: var(--txt); }
+.vlast:focus-visible { outline: 2px solid var(--now); outline-offset: 2px; }
+.vlast-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.vlast.vlast-ask { border-color: rgba(var(--amb-rgb), .55); color: var(--amb); }
+.vlast.vlast-fail { border-color: rgba(var(--amb-rgb), .5); color: var(--amb); }
+.vlast.vlast-done { color: var(--txt); }
+.vlast.vlast-pend { border-color: var(--line2); color: var(--now); }
+.vlast.vlast-ref { color: var(--grey); }
+.vlast-dot { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; flex-shrink: 0; background: var(--dim); }
+.vlast-ask .vlast-dot, .vlast-fail .vlast-dot { background: var(--amb); }
+.vlast-done .vlast-dot { background: var(--ok); }
+.vlast-ref .vlast-dot { background: var(--grey); }
+
+/* Right-side controls: safety switches and Speak toggle */
+.vctrls { display: flex; align-items: center; gap: 0.375rem; flex-shrink: 0; }
+.vsw { padding: 0 0.625rem; font-size: 0.8125rem; gap: 0.375rem; }
+.vsw-dot { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; border: 1.5px solid var(--dim); flex-shrink: 0; }
+.vsw.von-ctl { --c: var(--amb-rgb); color: var(--amb); background: rgba(var(--amb-rgb), .12);
+  box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .65); }
+.vsw.von-ctl .vsw-dot { background: var(--amb); border-color: var(--amb); }
+.vspeak { padding: 0 0.625rem; font-size: 0.8125rem; }
+.vspeak.von { box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .5); color: var(--txt); }
+.vspeak.voff { color: var(--dim); }
+
+/* Open/Close drawer button */
+.vtoggle { flex-shrink: 0; padding: 0 0.6875rem; font-size: 0.8125rem; gap: 0.375rem; }
+.vtoggle.vopen { background: rgba(var(--line-rgb), .12); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .55); color: var(--now); }
+.vbadge { font: 600 0.75rem/1 var(--mono); padding: 0.125rem 0.375rem;
+  background: rgba(var(--amb-rgb), .22); color: var(--amb); }
+
+/* Conversation drawer: opens upward above the bar, leaves clearance below the header's STOP ALL */
+.vdrawer { position: fixed; left: 0; right: 0; bottom: 56px; z-index: 95;
+  padding: 0 0.75rem; pointer-events: none; }
+.vdrawer-in { position: relative; max-width: 92rem; margin: 0 auto; pointer-events: auto;
+  max-height: min(29rem, calc(100vh - 10rem));
+  display: flex; flex-direction: column;
+  background: var(--bg); border: 1px solid var(--line2); border-bottom: 0;
+  box-shadow: 0 -0.75rem 2rem rgba(0, 0, 0, .78); }
+.vdrawer-in::before { content: ""; position: absolute; inset: -1px; pointer-events: none; --k: var(--line2);
+  background:
+    linear-gradient(var(--k), var(--k)) top left / 0.625rem 1px, linear-gradient(var(--k), var(--k)) top left / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) top right / 0.625rem 1px, linear-gradient(var(--k), var(--k)) top right / 1px 0.625rem;
+  background-repeat: no-repeat; }
+.vdrawer-head { display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap;
+  padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--line); }
+.vdrawer-title { margin: 0; font: 600 0.8rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--lbl); }
+.vdrawer-rule { flex: 1; height: 1px; background: var(--line); min-width: 1rem; }
+.vdrawer-extras { display: none; width: 100%; align-items: center; gap: 0.375rem; flex-wrap: wrap;
+  padding-top: 0.4375rem; border-top: 1px solid var(--line); }
+.vdrawer-extras .vmenu { bottom: auto; top: calc(100% + 0.375rem); }
+
+.vchip { font: 600 0.75rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  padding: 0.25rem 0.4375rem; white-space: nowrap; }
+.vchip-dim { color: var(--grey); border: 1px dashed rgba(var(--grey-rgb), .65); }
+
+.vdrawer-list { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; padding: 0.75rem 0.875rem;
+  display: flex; flex-direction: column; gap: 0.75rem; }
+.vempty { color: var(--dim); font: 0.875rem/1.4 var(--sans); padding: 0.75rem 0.25rem; }
+
+/* Turn rows: oldest at top, newest at bottom */
+.vturn { display: flex; flex-direction: column; gap: 0.3125rem; }
+.vyou { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
+  font: 0.8438rem/1.35 var(--sans); color: var(--mut); }
+.vyou-who { font: 600 0.75rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--lbl); }
+.vyou-text { color: var(--txt); }
+.vyou-time { margin-left: auto; font: 0.75rem/1 var(--mono); color: var(--dim); white-space: nowrap; }
+
+/* Turn result card */
+.vcard { padding: 0.625rem 0.75rem; background: var(--panel); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 0.375rem; }
+.vcard.vst-pend { border-color: var(--line2); }
+.vcard.vst-done { border-color: rgba(var(--line-rgb), .38); }
+.vcard.vst-ask { background: rgba(var(--amb-rgb), .06); border-color: rgba(var(--amb-rgb), .55); }
+.vcard.vst-fail { background: rgba(var(--amb-rgb), .05); border-color: rgba(var(--amb-rgb), .55); }
+.vcard.vst-unconf { border: 1px dashed rgba(var(--grey-rgb), .7); }
+.vcard.vst-ref { border-color: rgba(var(--grey-rgb), .45); }
+.vcard.vst-dim { border-color: rgba(var(--grey-rgb), .32); }
+
+.vcard-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.vcard-sum { font: 600 0.9062rem/1.3 var(--sans); color: var(--txt); flex: 1 1 12rem; }
+.vcard-st { display: inline-flex; align-items: center; gap: 0.375rem;
+  font: 600 0.75rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  padding: 0.25rem 0.4375rem; white-space: nowrap; }
+.vcard-st.vst-pend { color: var(--now); box-shadow: inset 0 0 0 1px var(--line2); }
+.vcard-st.vst-done { color: var(--now); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .5); }
+.vcard-st.vst-ans { color: var(--lbl); box-shadow: inset 0 0 0 1px var(--line); }
+.vcard-st.vst-ask { color: var(--amb); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .6); }
+.vcard-st.vst-fail { color: var(--amb); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .6); }
+.vcard-st.vst-unconf { color: var(--grey); border: 1px dashed rgba(var(--grey-rgb), .7); }
+.vcard-st.vst-ref { color: var(--grey); box-shadow: inset 0 0 0 1px rgba(var(--grey-rgb), .55); }
+.vcard-st.vst-dim { color: var(--dim); box-shadow: inset 0 0 0 1px rgba(var(--grey-rgb), .35); }
+
+.vcard-reply { font: 0.9062rem/1.4 var(--sans); color: var(--txt); }
+.vcard.vst-ref .vcard-reply, .vcard.vst-dim .vcard-reply { color: var(--mut); }
+.vcard-res { display: flex; flex-wrap: wrap; gap: 0.375rem; font: 0.8rem/1.3 var(--mono); color: var(--mut); }
+.vcard-res-item { padding: 0.1875rem 0.4375rem; border: 1px solid var(--line); }
+.vcard-res-item.vfail { border-color: rgba(var(--amb-rgb), .5); color: var(--amb); }
+.vcard-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-top: 0.125rem; }
+.vcard-acts .hb { font-size: 0.8438rem; }
+
+/* Medium screens: hide the extra one-line summary in the bar before switches squeeze */
+@media (max-width: 1160px) {
+  .vlast { display: none; }
+}
+
+/* Phone or narrow window (< 900 px, below which the full bar pushes Open off screen): bar folds to Talk + text +
+   drawer button; Target and switches move into drawer header */
+@media (max-width: 899.9px) {
+  .vrow { padding: 0 0.5rem; gap: 0.375rem; }
+  .vrow > .vtarget-wrap, .vrow > .vctrls, .vlast { display: none; }
+  .vform { min-width: 0; }
+  .vtalk { min-width: 44px; padding: 0 0.625rem; }
+  .vsend { padding: 0 0.625rem; }
+  .vtoggle { padding: 0 0.5625rem; }
+  .vdrawer { padding: 0 0.375rem; }
+  .vdrawer-in { max-height: min(30rem, calc(100vh - 9.5rem)); }
+  .vdrawer-head { padding: 0.5rem 0.625rem; gap: 0.375rem; }
+  .vdrawer-rule { display: none; }
+  .vdrawer-title { margin-right: auto; }
+  .vdrawer-head > .vchip { order: 3; }
+  .vdrawer-extras { display: flex; order: 2; }
+  .vdrawer-list { padding: 0.625rem; }
+  .vdrawer-title, .vchip, .vyou-who, .vyou-time, .vcard-st, .vbadge { font-size: 0.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vlevel-fill { transition: none !important; }
+}

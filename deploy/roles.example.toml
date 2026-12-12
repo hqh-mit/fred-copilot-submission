@@ -1,0 +1,28 @@
+# Who may do what on the FrED hub. Copied by deploy/deploy_fleet.sh to /etc/fred-fleet/roles.toml
+# on host-pi the first time only; after that, edit the copy on host-pi (it is never overwritten,
+# and it is never committed: roles.toml is in .gitignore).
+#
+# The key is each person's Tailscale login, the "Tailscale-User-Login" that `tailscale serve` adds to
+# every request (see `tailscale status` or the admin console). Logins are matched without case.
+# Roles: admin and operator may run checks, read logs, reboot and start the FrED app (start still
+# needs a press of the button on the machine); viewer may look and press Stop. Anyone not listed
+# gets default_role. The touchscreen kiosk is always role "kiosk" and needs no entry.
+# The edit takes effect on the next page load; no restart needed.
+
+default_role = "viewer"
+
+[people."teammate-one@example.com"]
+name = "Hung"
+role = "admin"
+
+[people."teammate-two@example.com"]
+name = "Isaac"
+role = "operator"
+
+[people."teammate-three@example.com"]
+name = "Baran"
+role = "operator"
+
+[people."teammate-four@example.com"]
+name = "Christian"
+role = "operator"

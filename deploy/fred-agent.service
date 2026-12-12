@@ -1,0 +1,48 @@
+# fred-agent: the FrED fleet agent on one Pi (see fleet/README.md).
+# Installed by deploy/deploy_fleet.sh to /etc/systemd/system/fred-agent.service.
+# The deploy script replaces @FRED_PYTHON@ with the owner's fred-venv python on FrED machines
+# (it has Blinka and OpenCV), or /usr/bin/python3 on host-pi (no ADC or camera there).
+#
+# Runs as root so Stop works whoever started the FrED app. Root still can't do anything the
+# agent code doesn't offer: every action is a fixed function checked against an allow-list.
+# The hardening below keeps what the agent needs: pinctrl and /dev/gpiomem, /dev/spidev0.0,
+# /dev/video0, /dev/i2c-1, reading /proc of other users' processes, `systemd-run --user
+# --machine=<owner>@.host` (talks to systemd over D-Bus), and `systemctl reboot`.
+# Left out on purpose: PrivateDevices, DevicePolicy, ProtectClock (which also closes every
+# device but the clock), ProtectKernelTunables (Blinka and pinctrl may use /sys), and
+# CapabilityBoundingSet (reading another user's /proc/<pid>/cwd needs CAP_SYS_PTRACE, and
+# stopping their app needs CAP_KILL; an untested list could break Stop).
+
+[Unit]
+Description=FrED fleet agent (telemetry, Stop, checks, button-confirmed start)
+Documentation=file:///opt/fred-fleet/fleet/README.md
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/fred-fleet/agent.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStart=@FRED_PYTHON@ -m fleet.agent.fred_agent
+Restart=always
+RestartSec=3
+
+# Hardening that leaves the hardware alone.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

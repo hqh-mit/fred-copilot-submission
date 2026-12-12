@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture chart: threads vs writing speed</title>
+<style>:root{--bg:#04090b;--txt:#e4eef0;--bar:#82b3ba;--hi:#57c7c0}body{margin:0;background:var(--bg);color:var(--txt);font:13px system-ui,sans-serif;padding:12px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.lab{width:80px;text-align:right}.bar{height:14px;background:var(--bar)}.bar.hi{background:var(--hi)}</style>
+</head><body><div id="c"></div>
+<script>
+// Test fixture: a self-contained chart page (own colours, inline script, fetches nothing), like the real ones on jarvis.
+const d=[["1 thread",1.24],["2 threads",2.16],["3 threads",2.33],["4 threads",2.21]];
+for(const [l,v] of d){const r=document.createElement("div");r.className="row";const a=document.createElement("span");a.className="lab";a.textContent=l;
+const b=document.createElement("span");b.className="bar"+(v===2.33?" hi":"");b.style.width=(v/2.6*260)+"px";const t=document.createElement("span");t.textContent=v.toFixed(2)+" tokens/s";
+r.append(a,b,t);document.getElementById("c").append(r);}
+</script></body></html>

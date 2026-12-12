@@ -1,0 +1,23 @@
+ID,Failure mode,Cause,How it shows,Cheapest test or fix,Standing,Safety
+K1,"App restarted mid-run, or handed to a new person","All settings return to defaults, the time axis restarts, counters and the heater integral clear",Block drops from 95 to 85.6 C in 4.7 min; recipe changes silently,Restart the app cold and compare settings with the run file. Keep state on disk,Supported in the model,No
+K2,Cutoff latch cleared by a restart,The latch lives only in the app,Operator restarts instead of finding the cause,"Save the latch on disk, clear by hand. Cold test",Hypothesis,Yes
+K3,Restart dip blamed on the fault,A watchdog kill inside a scored run,A 9 C dip that looks like the fault's effect,Rule: any restart voids the run,Hypothesis,No
+K4,"Fiber piles up at the spool flange, then slides",Traverse dwells or sticks at its end,"Slow thinning, then a sudden thick step or slack","Mark a spool, wind 15 min, film it",Hypothesis,No
+K5,Traverse stroke shorter than it should be,Slipping or sticking slide,"Narrower winding, so faster buildup: 10% becomes 20% thinner in 15 min (calculated)",Measure the winding width after 10 min,Hypothesis,No
+K6,Traverse rhythm looks like another fault,Each reversal changes fiber tension,A wave in diameter that looks like P4 or M6,"Time one stroke, look for that period in the baseline",Hypothesis,No
+K7,"Finished fiber bonds, flattens or creeps on the spool",Wound warm under tension,Cannot unwind; calipers read oval or different hours later,"Caliper five marked spots fresh, after 2 h and 24 h. Unwind 2 m",Hypothesis,No
+K8,Heat climbs the stick or freezes it in the throat,"Feed paused while hot, or cooled with the stick seated","Feed gear chews soft glue, or the next start jams","Hot 15 min with feed 0, attended. Purge 2 min before cooling",Hypothesis,No
+K9,Camera returns old frames,The loop reads slower than the camera delivers,"Diameter is late, and later as the loop slows",Wave a card in view and time the reading,Hypothesis,No
+K10,Old frames make the copilot act twice,K9 plus a 20 s wait time,Diameter swings back and forth after corrections,"Card test at a slow loop, then set the wait above the delay",Hypothesis,No
+K11,Camera re-tunes its own exposure or focus,"Auto settings, while the edge threshold is fixed at 100",Width drifts with nothing touched,"Fixed wire in view for 10 min, cold",Hypothesis,No
+K12,Reference wire held off the fiber plane,Nearer or farther than the fiber,The check shows a scale error that is not there. About 10% for 5 mm at 50 mm (assumed),Read the wire at two distances. Make a slot in the fiber plane,Hypothesis,No
+K13,Calipers squeeze soft glue,Jaw pressure,Calipers read thin and the camera gets blamed,"Two people, five readings each. Compare with mass per metre",Hypothesis,No
+K14,Heater switching disturbs spool speed,1 Hz heater steps on the shared 12 V,Spool speed pulses once a second. The thermistor half of this idea was ruled out,"Log spool RPM with the heater at 0% and 50%, attended",Hypothesis,No
+K15,Hidden feed cut leaks into the log,The logger records the cut value,"The tiers see the answer, so results are invalid",Read one faulted log as the tier sees it,Hypothesis,No
+K16,"One person, several hot machines",Sticks started together run out together,Rethreading one while another is hot and unwatched,Set the most hot machines one person may run. Stagger starts by about 7 min,Hypothesis,Yes
+K17,Person and copilot fight over a setting,"Both adjust inside the 20 s delay, or the person trusts a green light","Settings swing, or drift is hidden","A manual or copilot switch, shown on screen",Hypothesis,No
+K18,Spool buildup uses up the 3 corrections,Steady thinning looks like a fault,The copilot calls a person on every run,Run the rules with spool_buildup in the simulator,"Supported in the model (windings up to 20 mm in 15 min, 10 mm in 8 min)",No
+K19,The safety patch slows or stalls warm-up,Capping the time step alone: 17 min. Preload alone: 4.5 C overshoot. Waiting for a 10 C band: stalls 10 to 12 C low,"Operators switch to open loop, which is hazard S1","Steady-duty feed-forward, integral only within 5 C, limited. Test on one machine",Supported in the model,Yes
+K20,Buildup correction pushes the spool to its weak range,Calibration line gives 0% duty when the controller output is under about 20,Spool slows or stalls. The closed loop may compensate,Step 22 to 18 RPM with no fiber,Hypothesis,No
+K21,Spool sleeve fault changes size during a run,A sleeve also changes the buildup rate,The injected fault drifts,Two core sizes in the simulator,Hypothesis,No
+K22,Haze on the lens or card,Glue fumes over hours,Edges fade and width shrinks,Wipe daily. The wire check catches it,Parked,No

@@ -1,0 +1,23 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # same as Raspberry Pi OS Trixie
+      - name: Install test packages
+        run: pip install "paho-mqtt>=2,<3" markdown
+      - name: Simulator tests
+        run: python -m unittest discover sim -v
+      - name: Fleet tests
+        run: python -m unittest discover -s fleet/tests -t . -v
+      - name: Learning log tools
+        run: python -m unittest discover -s tools/learnings -t . -v
+      - name: Python files compile
+        run: python -m compileall -q sim scripts fred-device $( [ -d fleet ] && echo fleet )

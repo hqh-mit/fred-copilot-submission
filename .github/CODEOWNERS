@@ -1,0 +1,5 @@
+# Changes to code that drives hardware need a review from a code owner.
+# Add teammates' GitHub usernames here once they accept the invite, e.g. @hqh-mit @isaac-gh @baran-gh @christian-gh
+/fred-device/   @hqh-mit
+/fleet/agent/   @hqh-mit
+/scripts/       @hqh-mit

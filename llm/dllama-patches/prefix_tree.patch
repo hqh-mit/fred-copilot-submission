@@ -1,0 +1,1018 @@
+diff --git a/src/app.hpp b/src/app.hpp
+index f705b6a..71267e4 100644
+--- a/src/app.hpp
++++ b/src/app.hpp
+@@ -93,7 +93,8 @@ public:
+     void finish();
+ 
+     // Save every node's (root + workers) conversation state for positions [0, nPositions) into in-memory slot
+-    // `slot` (0..DLLAMA_STATE_SLOTS-1). Returns true when every node confirmed.
++    // `slot` (0 .. readStateSlotCount()-1; a node with fewer slots answers failed). Returns true when every node
++    // confirmed.
+     bool saveState(NnUint slot, NnUint nPositions);
+     // Restore slot `slot` on every node. Returns true only when EVERY node confirmed it had that slot with the same
+     // nPositions; on false the caller must treat the state as garbage and recompute from position 0.
+diff --git a/src/dllama-api.cpp b/src/dllama-api.cpp
+index 62ac9b8..75d0a2c 100644
+--- a/src/dllama-api.cpp
++++ b/src/dllama-api.cpp
+@@ -151,11 +151,16 @@ public:
+ };
+ 
+ // ---- FrED prefix cache ----------------------------------------------------------------------------------------
+-// Why: the coding agent opens every conversation with the same ~1,400-token system prompt (instructions + tool list).
+-// Reading it takes ~11 minutes on the 4 Pis. NaiveCache above only remembers ONE conversation, so any other request
+-// throws it away. A request may now say `"fred_prefix_messages": k`: "my first k messages are a stable opening".
+-// The first time, we save every node's state right after those k messages (saveState); later requests that start
+-// with exactly the same tokens restore it (loadState) and only read the rest.
++// Why: the coding agent opens every conversation with the same long system prompt (instructions, project context,
++// skills list). Reading it takes many minutes on the 4 Pis. NaiveCache above only remembers ONE conversation, so any
++// other request throws it away. A request may now say which of its first messages form a stable opening:
++//   "fred_prefix_messages": k             one stage: messages [0, k)
++//   "fred_prefix_messages": [k1, k2, ...] several stages, each one longer: messages [0, k1), [0, k2), ...
++// The server keeps every node's state saved right after a stage (saveState) in one of DLLAMA_STATE_SLOTS slots.
++// A later request restores the LONGEST of its stages that has a saved copy (loadState), reads only the rest, and on
++// the way saves each later stage that has no copy yet. So requests that share only the first part of the opening
++// (same instructions, different skills list) still skip that first part: the saved stages form a prefix tree.
++// A saved copy is matched by comparing every token, never by message text alone.
+ 
+ static double msSince(std::chrono::steady_clock::time_point start) {
+     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+@@ -174,42 +179,48 @@ static uint64_t hashTokens(const int *tokens, size_t n) {
+     return h;
+ }
+ 
+-// What the root remembers about each saved slot. The workers hold the actual state; this is only the index.
++// What the root remembers about each saved slot. The nodes hold the actual state; this is only the index.
+ class PrefixSlots {
+ private:
+     struct Slot {
+         bool used;
++        bool disabled; // a node refused to save into it (e.g. DLLAMA_STATE_SLOTS differs): never use it again
+         uint64_t hash;
+         std::vector<int> tokens;
+         unsigned long lastUsed; // request counter, for least-recently-used eviction
+     };
+-    Slot slots[DLLAMA_STATE_SLOTS];
++    std::vector<Slot> slots;
+     unsigned long clock;
+ public:
+-    PrefixSlots() : clock(0) {
+-        for (int i = 0; i < DLLAMA_STATE_SLOTS; i++) {
+-            slots[i].used = false;
+-            slots[i].hash = 0;
+-            slots[i].lastUsed = 0;
++    explicit PrefixSlots(NnUint nSlots) : slots(nSlots), clock(0) {
++        for (Slot &s : slots) {
++            s.used = false;
++            s.disabled = false;
++            s.hash = 0;
++            s.lastUsed = 0;
+         }
+     }
+ 
++    NnUint count() const { return (NnUint)slots.size(); }
++
+     // Slot holding exactly these tokens, or -1.
+     int find(uint64_t hash, const std::vector<int> &tokens) const {
+-        for (int i = 0; i < DLLAMA_STATE_SLOTS; i++)
++        for (size_t i = 0; i < slots.size(); i++)
+             if (slots[i].used && slots[i].hash == hash && slots[i].tokens == tokens)
+-                return i;
++                return (int)i;
+         return -1;
+     }
+ 
+-    // An empty slot if there is one, else the least recently used.
++    // An empty slot if there is one, else the least recently used; -1 if every slot is disabled.
+     int pickForSave() const {
+-        int best = 0;
+-        for (int i = 0; i < DLLAMA_STATE_SLOTS; i++) {
++        int best = -1;
++        for (size_t i = 0; i < slots.size(); i++) {
++            if (slots[i].disabled)
++                continue;
+             if (!slots[i].used)
+-                return i;
+-            if (slots[i].lastUsed < slots[best].lastUsed)
+-                best = i;
++                return (int)i;
++            if (best < 0 || slots[i].lastUsed < slots[best].lastUsed)
++                best = (int)i;
+         }
+         return best;
+     }
+@@ -229,8 +240,34 @@ public:
+         slots[i].used = false;
+         slots[i].tokens.clear();
+     }
++
++    void disable(int i) {
++        clear(i);
++        slots[i].disabled = true;
++    }
++};
++
++// One stage of a request's opening: messages [0, nMessages).
++struct PrefixStage {
++    size_t number;          // 1, 2, ... in the order the request listed them (used in log lines)
++    size_t nMessages;       // includes the server's tool message when the request has `tools`
++    std::vector<int> tokens; // the stage rendered alone; empty if the stage was skipped before tokenizing
++    uint64_t hash;
++    bool usable;            // passed the boundary check below
+ };
+ 
++static std::string joinStageNumbers(const std::vector<size_t> &numbers) {
++    if (numbers.empty())
++        return "none";
++    std::string out;
++    for (size_t i = 0; i < numbers.size(); i++) {
++        if (i > 0)
++            out += ",";
++        out += std::to_string(numbers[i]);
++    }
++    return out;
++}
++
+ class ApiServer {
+ private:
+     RootLlmInference *inference;
+@@ -241,6 +278,7 @@ private:
+     EosDetector *eosDetector;
+     ChatTemplateGenerator *templateGenerator;
+     NaiveCache naiveCache;
++    // Same env variable the nodes read, so the root's index has as many slots as each node (when set alike).
+     PrefixSlots prefixSlots;
+ 
+     // Renders messages [0, n) with the chat template and tokenizes them as the start of a conversation.
+@@ -259,33 +297,74 @@ private:
+         return tokens;
+     }
+ 
+-    // Reads `fred_prefix_messages` from the request. Returns how many of params.messages form the stable opening,
+-    // or 0 when the field is absent or unusable (then `why` says why).
+-    size_t readPrefixMessages(HttpRequest &request, const InferenceParams &params, std::string &why) {
++    // Reads `fred_prefix_messages` (an int k, or a list of increasing ints). Returns the stages' message counts,
++    // or nothing when the field is absent or unusable (then `why` says why).
++    std::vector<size_t> readPrefixStages(HttpRequest &request, const InferenceParams &params, std::string &why) {
++        std::vector<size_t> counts;
+         const json &body = request.parsedJson;
+         if (!body.contains("fred_prefix_messages")) {
+             why = "field absent";
+-            return 0;
++            return counts;
+         }
+         const json &field = body["fred_prefix_messages"];
+-        if (!field.is_number_integer()) {
+-            why = "fred_prefix_messages is not an integer";
+-            return 0;
++        std::vector<long long> values;
++        if (field.is_number_integer()) {
++            values.push_back(field.get<long long>());
++        } else if (field.is_array()) {
++            for (const json &item : field) {
++                if (!item.is_number_integer()) {
++                    why = "fred_prefix_messages list holds something that is not an integer";
++                    return counts;
++                }
++                values.push_back(item.get<long long>());
++            }
++            if (values.empty()) {
++                why = "fred_prefix_messages is an empty list";
++                return counts;
++            }
++            if (values.size() > DLLAMA_STATE_SLOTS_MAX) {
++                why = "fred_prefix_messages lists more stages than the slot maximum";
++                return counts;
++            }
++        } else {
++            why = "fred_prefix_messages is neither an integer nor a list of integers";
++            return counts;
++        }
++        for (size_t i = 0; i < values.size(); i++) {
++            if (values[i] < 1 || (i > 0 && values[i] <= values[i - 1])) {
++                why = "fred_prefix_messages must be 1 or more, and a list must go up";
++                return {};
++            }
+         }
+-        long long k = field.get<long long>();
+         // parseRequest puts a system message with the tool list in front when the request has `tools`. It is part
+-        // of the stable opening too, so it counts on top of the client's k.
+-        if (!params.tools.empty())
+-            k += 1;
+-        if (k < 1 || (size_t)k > params.messages.size()) {
+-            why = "fred_prefix_messages out of range";
+-            return 0;
++        // of the stable opening too, so it counts on top of the client's numbers.
++        const long long extra = params.tools.empty() ? 0 : 1;
++        for (long long v : values)
++            counts.push_back((size_t)(v + extra));
++        return counts;
++    }
++
++    // Reads `fred_think`. Returns 1 (think first), 0 (empty think block) or -1 (absent or unusable: server default).
++    int readThink(HttpRequest &request) {
++        const json &body = request.parsedJson;
++        if (!body.contains("fred_think"))
++            return -1;
++        const json &field = body["fred_think"];
++        if (!field.is_boolean()) {
++            printf("🧠 think: ignoring fred_think, it is not true or false\n");
++            return -1;
++        }
++        const ChatTemplateType type = templateGenerator->type;
++        if (type != TEMPLATE_CHATML && type != TEMPLATE_CHATML_THINKING && type != TEMPLATE_CHATML_NOTHINK) {
++            printf("🧠 think: ignoring fred_think, the chat template is not chatml\n");
++            return -1;
+         }
+-        return (size_t)k;
++        return field.get<bool>() ? 1 : 0;
+     }
+ 
+ public:
+-    ApiServer(RootLlmInference *inference, Tokenizer *tokenizer, Sampler *sampler, AppCliArgs *args, LlmHeader *header, EosDetector *eosDetector, ChatTemplateGenerator *templateGenerator) {
++    ApiServer(RootLlmInference *inference, Tokenizer *tokenizer, Sampler *sampler, AppCliArgs *args, LlmHeader *header, EosDetector *eosDetector, ChatTemplateGenerator *templateGenerator)
++        : prefixSlots(readStateSlotCount()) {
+         this->inference = inference;
+         this->tokenizer = tokenizer;
+         this->sampler = sampler;
+@@ -293,6 +372,7 @@ public:
+         this->header = header;
+         this->eosDetector = eosDetector;
+         this->templateGenerator = templateGenerator;
++        printf("🧩 prefix-cache: %u slots (DLLAMA_STATE_SLOTS; must be the same on every node)\n", prefixSlots.count());
+     }
+ 
+     void complete(HttpRequest& request) {
+@@ -303,16 +383,29 @@ public:
+         // Path 1: NaiveCache continues the conversation it already holds (cheapest).
+         const bool extended = naiveCache.resolveDeltaPrompt(deltaPrompt, startPos);
+ 
+-        // Prefix cache, only when NaiveCache could not help. Tokenize the opening alone first (this reuses the
++        // Prefix cache, only when NaiveCache could not help. Tokenize each stage alone first (this reuses the
+         // template buffer, so it must happen before the real prompt is generated below).
+         std::string path = extended ? "extend" : "no-prefix";
+         std::string why;
+-        size_t prefixMessages = 0;
+-        std::vector<int> prefixTokens;
++        std::vector<PrefixStage> stages;
+         if (!extended) {
+-            prefixMessages = readPrefixMessages(request, params, why);
+-            if (prefixMessages > 0)
+-                prefixTokens = tokenizeOpening(params.messages, prefixMessages);
++            const std::vector<size_t> counts = readPrefixStages(request, params, why);
++            for (size_t s = 0; s < counts.size(); s++) {
++                PrefixStage stage;
++                stage.number = s + 1;
++                stage.nMessages = counts[s];
++                stage.hash = 0;
++                stage.usable = false;
++                if (counts[s] > params.messages.size()) {
++                    printf("🧩 prefix-cache: skipping stage %zu (%zu messages): the request has only %zu messages\n",
++                        stage.number, stage.nMessages, params.messages.size());
++                } else {
++                    stage.tokens = tokenizeOpening(params.messages, counts[s]);
++                }
++                stages.push_back(stage);
++            }
++            if (counts.empty() && why != "field absent")
++                printf("🧩 prefix-cache: ignoring fred_prefix_messages: %s\n", why.c_str());
+         }
+ 
+         size_t nInputItems = deltaPrompt.size();
+@@ -323,7 +416,16 @@ public:
+             inputItems[i].message = deltaPrompt[i].content;
+         }
+ 
++        // `fred_think` switches only the reply's start (the generation prompt), for this request only. The opening
++        // renders the same either way, so saved stages stay valid in both modes. true = Qwen3.5's own thinking
++        // start ("<think>\n", sent to the client as part of the reply); false = an empty think block.
++        const int think = readThink(request);
++        const ChatTemplateType serverTemplate = templateGenerator->type;
++        if (think >= 0)
++            templateGenerator->type = think == 1 ? TEMPLATE_CHATML_THINKING : TEMPLATE_CHATML_NOTHINK;
+         GeneratedChat inputPrompt = templateGenerator->generate(nInputItems, inputItems, true);
++        templateGenerator->type = serverTemplate;
++        const char *thinkLabel = think == 1 ? "on" : think == 0 ? "off" : "server-default";
+         printf("🔹\033[34m%s", inputPrompt.content);
+         fflush(stdout);
+ 
+@@ -340,65 +442,88 @@ public:
+         if (promptEndPos > header->seqLen)
+             promptEndPos = header->seqLen;
+ 
+-        // Paths 2 and 3: the opening must tokenize to exactly the first tokens of the full prompt. (Tokens can merge
+-        // across the boundary; then a saved state would not match what this prompt really reads.)
+-        NnUint prefixLen = 0;
+-        uint64_t prefixHash = 0;
+-        int slot = -1;
+-        NnUint saveAt = 0; // position at which to save the state, 0 = don't save
+-        double loadMs = 0.0;
+-        if (prefixMessages > 0) {
+-            if (prefixTokens.empty()) {
+-                why = "the opening has no tokens";
+-            } else if (prefixTokens.size() >= (size_t)nPromptTokens) {
+-                why = "the opening is not shorter than the prompt";
+-            } else if (prefixTokens.size() >= header->seqLen) {
+-                why = "the opening is longer than --max-seq-len";
+-            } else if (!std::equal(prefixTokens.begin(), prefixTokens.end(), promptTokens)) {
+-                why = "the opening's tokens are not an exact prefix of the prompt's tokens";
+-            } else {
+-                prefixLen = (NnUint)prefixTokens.size();
+-                prefixHash = hashTokens(prefixTokens.data(), prefixTokens.size());
++        // Each stage must tokenize to exactly the first tokens of the full prompt. (Tokens can merge across the
++        // boundary; then a saved state would not match what this prompt really reads.) A failing stage is skipped.
++        size_t prevLen = 0;
++        for (PrefixStage &stage : stages) {
++            if (stage.nMessages > params.messages.size())
++                continue; // already reported
++            const char *fail = nullptr;
++            if (stage.tokens.empty())
++                fail = "it has no tokens";
++            else if (stage.tokens.size() >= (size_t)nPromptTokens)
++                fail = "it is not shorter than the prompt";
++            else if (stage.tokens.size() >= header->seqLen || stage.tokens.size() > promptEndPos)
++                fail = "it is longer than --max-seq-len";
++            else if (!std::equal(stage.tokens.begin(), stage.tokens.end(), promptTokens))
++                fail = "its tokens are not an exact prefix of the prompt's tokens";
++            else if (stage.tokens.size() <= prevLen)
++                fail = "it has the same tokens as the stage before it";
++            if (fail != nullptr) {
++                printf("🧩 prefix-cache: skipping stage %zu (%zu messages): %s\n", stage.number, stage.nMessages, fail);
++                continue;
+             }
+-            if (prefixLen == 0)
+-                printf("🧩 prefix-cache: ignoring fred_prefix_messages=%zu: %s\n", prefixMessages, why.c_str());
++            stage.usable = true;
++            stage.hash = hashTokens(stage.tokens.data(), stage.tokens.size());
++            prevLen = stage.tokens.size();
+         }
+-
++        bool anyUsable = false;
++        for (const PrefixStage &stage : stages)
++            anyUsable = anyUsable || stage.usable;
++        if (!stages.empty() && !anyUsable)
++            why = "no stage passed the boundary check";
++
++        // Path 2: restore the longest stage that has a saved slot. A slot is valid ONLY at its exact length
++        // (Qwen3.5's recurrent state is the running state after the last token), so reading continues right there.
++        // If a restore fails (e.g. a restarted worker lost its slots) that slot is forgotten and the next shorter
++        // stage is tried; every node is overwritten by the next successful restore or by reading from 0.
+         const auto readStart = std::chrono::steady_clock::now();
+-        if (prefixLen > 0) {
+-            slot = prefixSlots.find(prefixHash, prefixTokens);
+-            if (slot >= 0) {
+-                // Path 2: restore the saved state. It is valid ONLY at prefixLen (Qwen3.5's recurrent state is the
+-                // running state after the last token), so evaluation must continue at exactly prefixLen.
+-                const auto t0 = std::chrono::steady_clock::now();
+-                const bool loaded = inference->loadState((NnUint)slot, prefixLen);
+-                loadMs = msSince(t0);
+-                if (loaded) {
+-                    path = "slot-hit";
+-                    startPos = prefixLen;
+-                    prefixSlots.touch(slot);
+-                } else {
+-                    why = "loadState failed (a node lacks the slot, e.g. a restarted worker); reading from 0";
+-                    printf("🧩 prefix-cache: slot %d: %s\n", slot, why.c_str());
+-                    inference->dropState((NnUint)slot);
+-                    prefixSlots.clear(slot);
+-                    slot = -1;
+-                }
++        int restored = -1; // index in `stages`
++        int restoredSlot = -1;
++        double loadMs = 0.0;
++        for (int s = (int)stages.size() - 1; s >= 0 && restored < 0; s--) {
++            const PrefixStage &stage = stages[s];
++            if (!stage.usable)
++                continue;
++            const int slot = prefixSlots.find(stage.hash, stage.tokens);
++            if (slot < 0)
++                continue;
++            const NnUint len = (NnUint)stage.tokens.size();
++            const auto t0 = std::chrono::steady_clock::now();
++            const bool loaded = inference->loadState((NnUint)slot, len);
++            const double ms = msSince(t0);
++            loadMs += ms;
++            if (loaded) {
++                restored = s;
++                restoredSlot = slot;
++                startPos = len;
++                prefixSlots.touch(slot);
++                printf("🧩 prefix-cache: restored stage %zu (%zu messages, %u tokens) from slot %d in %.0f ms\n",
++                    stage.number, stage.nMessages, len, slot, ms);
+             } else {
+-                why = "no saved slot holds this opening";
++                printf("🧩 prefix-cache: could not restore stage %zu from slot %d (a node lacks it, e.g. a restarted "
++                    "worker); forgetting that slot\n", stage.number, slot);
++                inference->dropState((NnUint)slot);
++                prefixSlots.clear(slot);
+             }
+-            if (path != "slot-hit") {
+-                // Path 3: read from position 0 and save the state when evaluation reaches prefixLen.
+-                slot = prefixSlots.pickForSave();
+-                if (prefixSlots.isUsed(slot)) {
+-                    printf("🧩 prefix-cache: evicting slot %d (%u tokens), least recently used\n",
+-                        slot, prefixSlots.length(slot));
+-                    inference->dropState((NnUint)slot);
+-                    prefixSlots.clear(slot);
+-                }
++        }
++
++        // Path 3: while reading, save each later stage that has no slot yet (in order, shortest first).
++        std::vector<size_t> toSave; // indexes in `stages`
++        for (size_t s = 0; s < stages.size(); s++) {
++            if (!stages[s].usable || stages[s].tokens.size() <= startPos)
++                continue;
++            if (prefixSlots.find(stages[s].hash, stages[s].tokens) >= 0)
++                continue; // cannot happen after the restore above picked the longest, kept for safety
++            toSave.push_back(s);
++        }
++        if (anyUsable) {
++            if (restored >= 0)
++                path = toSave.empty() ? "slot-hit" : "slot-hit+save";
++            else
+                 path = "slot-miss+save";
+-                saveAt = prefixLen;
+-            }
++            if (restored < 0 && why.empty())
++                why = "no saved slot holds any stage";
+         }
+ 
+         pos_t maxPredPos = params.max_tokens > 0 ? (promptEndPos + params.max_tokens) : header->seqLen;
+@@ -406,9 +531,9 @@ public:
+             maxPredPos = header->seqLen;
+ 
+         for (size_t j = 0; j < deltaPrompt.size(); j++) {
+-            // After a slot hit only the opening is "cached" so far: those messages end at prefixLen.
+-            const bool inOpening = path == "slot-hit" && j < prefixMessages;
+-            naiveCache.push(NaiveCacheItem(inOpening ? prefixLen : promptEndPos, deltaPrompt[j]));
++            // After a restore only the restored stage is "cached" so far: those messages end at its length.
++            const bool inOpening = restored >= 0 && j < stages[restored].nMessages;
++            naiveCache.push(NaiveCacheItem(inOpening ? startPos : promptEndPos, deltaPrompt[j]));
+         }
+ 
+         std::string buffer;
+@@ -427,7 +552,8 @@ public:
+         NnUint pos = startPos;
+         NnUint i = startPos - basePos; // index in promptTokens of the token at `pos`
+         int token = promptTokens[i];
+-        bool saved = false;
++        size_t nextSave = 0; // next entry of toSave
++        std::vector<size_t> savedStages;
+         double saveMs = 0.0;
+         for (;;) {
+             long remainingTokens = promptEndPos - pos;
+@@ -437,9 +563,12 @@ public:
+             NnUint batchSize = remainingTokens < args->nBatches
+                 ? remainingTokens
+                 : args->nBatches;
+-            // End a batch exactly at the opening's boundary, so the state can be saved at prefixLen.
+-            if (saveAt > pos && pos + batchSize > saveAt)
+-                batchSize = saveAt - pos;
++            // End a batch exactly at the next stage boundary, so the state can be saved there.
++            if (nextSave < toSave.size()) {
++                const NnUint saveAt = (NnUint)stages[toSave[nextSave]].tokens.size();
++                if (saveAt > pos && pos + batchSize > saveAt)
++                    batchSize = saveAt - pos;
++            }
+ 
+             inference->setBatchSize(batchSize);
+             inference->setPosition(pos);
+@@ -452,34 +581,56 @@ public:
+             pos += batchSize;
+             token = promptTokens[i];
+ 
+-            if (saveAt > 0 && pos == saveAt) {
++            if (nextSave < toSave.size() && pos == stages[toSave[nextSave]].tokens.size()) {
++                const PrefixStage &stage = stages[toSave[nextSave]];
++                nextSave++;
++                const int slot = prefixSlots.pickForSave();
++                if (slot < 0) {
++                    printf("🧩 prefix-cache: not saving stage %zu: every slot is turned off\n", stage.number);
++                    continue;
++                }
++                if (prefixSlots.isUsed(slot)) {
++                    printf("🧩 prefix-cache: evicting slot %d (%u tokens), least recently used\n",
++                        slot, prefixSlots.length(slot));
++                    prefixSlots.clear(slot); // the save below overwrites the nodes' copy
++                }
+                 const auto t0 = std::chrono::steady_clock::now();
+-                saved = inference->saveState((NnUint)slot, saveAt);
+-                saveMs = msSince(t0);
+-                if (saved) {
+-                    prefixSlots.set(slot, prefixHash, prefixTokens);
++                const bool ok = inference->saveState((NnUint)slot, pos);
++                const double ms = msSince(t0);
++                saveMs += ms;
++                if (ok) {
++                    prefixSlots.set(slot, stage.hash, stage.tokens);
++                    savedStages.push_back(stage.number);
++                    printf("🧩 prefix-cache: saved stage %zu (%zu messages, %u tokens) in slot %d in %.0f ms\n",
++                        stage.number, stage.nMessages, pos, slot, ms);
+                 } else {
+-                    why += "; saveState failed (not every node confirmed)";
++                    // A node refused this slot. With matching DLLAMA_STATE_SLOTS everywhere this should not happen;
++                    // if it differs, the slots above the smaller count always fail, so stop using this one.
++                    printf("🧩 prefix-cache: saving stage %zu in slot %d failed (not every node confirmed); slot %d is "
++                        "turned off until restart. Check DLLAMA_STATE_SLOTS is the same on every node.\n",
++                        stage.number, slot, slot);
+                     inference->dropState((NnUint)slot); // forget any half-saved copies
++                    prefixSlots.disable(slot);
+                 }
+             }
+         }
+         const double readMs = msSince(readStart);
+ 
+         // One line per request, so the logs show which path each request took and what it cost.
+-        if (path == "slot-miss+save") {
+-            printf("🧩 prefix-cache: path=%s slot=%d prefix=%u saved=%s save=%.0fms read=%.0fms prompt=%d tokens (%s)\n",
+-                path.c_str(), slot, prefixLen, saved ? "yes" : "no", saveMs, readMs, nPromptTokens,
+-                why.c_str());
+-        } else if (path == "slot-hit") {
+-            printf("🧩 prefix-cache: path=%s slot=%d prefix=%u load=%.0fms read=%.0fms prompt=%d tokens\n",
+-                path.c_str(), slot, prefixLen, loadMs, readMs, nPromptTokens);
+-        } else if (path == "extend") {
+-            printf("🧩 prefix-cache: path=extend prefix=0 read=%.0fms prompt=%d new tokens at pos=%u\n",
+-                readMs, nPromptTokens, basePos);
++        // restored/saved are stage numbers (1 = first in the request's list).
++        if (path == "extend") {
++            printf("🧩 prefix-cache: path=extend restored=none saved=none think=%s read=%.0fms prompt=%d new tokens at pos=%u\n",
++                thinkLabel, readMs, nPromptTokens, basePos);
++        } else if (path == "no-prefix") {
++            printf("🧩 prefix-cache: path=no-prefix restored=none saved=none think=%s read=%.0fms prompt=%d tokens (%s)\n",
++                thinkLabel, readMs, nPromptTokens, why.c_str());
+         } else {
+-            printf("🧩 prefix-cache: path=no-prefix prefix=0 read=%.0fms prompt=%d tokens (%s)\n",
+-                readMs, nPromptTokens, why.c_str());
++            const std::string restoredText = restored >= 0 ? std::to_string(stages[restored].number) : "none";
++            printf("🧩 prefix-cache: path=%s restored=%s saved=%s stages=%zu slot=%d prefix=%u think=%s "
++                "load=%.0fms save=%.0fms read=%.0fms prompt=%d tokens%s%s%s\n",
++                path.c_str(), restoredText.c_str(), joinStageNumbers(savedStages).c_str(), stages.size(),
++                restoredSlot, (NnUint)startPos, thinkLabel, loadMs, saveMs, readMs, nPromptTokens,
++                why.empty() ? "" : " (", why.c_str(), why.empty() ? "" : ")");
+         }
+         printf("🔸");
+         fflush(stdout);
+diff --git a/src/nn/nn-state.cpp b/src/nn/nn-state.cpp
+index 0c08dc5..8013c5f 100644
+--- a/src/nn/nn-state.cpp
++++ b/src/nn/nn-state.cpp
+@@ -1,8 +1,27 @@
+ #include "nn-state.hpp"
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <string>
+ 
++NnUint readStateSlotCount() {
++    const char *value = std::getenv("DLLAMA_STATE_SLOTS");
++    if (value == nullptr || value[0] == '\0')
++        return DLLAMA_STATE_SLOTS_DEFAULT;
++    char *end = nullptr;
++    const long n = std::strtol(value, &end, 10);
++    if (end == value || *end != '\0' || n < 1) {
++        printf("[state] DLLAMA_STATE_SLOTS=\"%s\" is not a whole number from 1 to %d; using %d\n",
++            value, DLLAMA_STATE_SLOTS_MAX, DLLAMA_STATE_SLOTS_DEFAULT);
++        return DLLAMA_STATE_SLOTS_DEFAULT;
++    }
++    if (n > DLLAMA_STATE_SLOTS_MAX) {
++        printf("[state] DLLAMA_STATE_SLOTS=%ld is above the maximum; using %d\n", n, DLLAMA_STATE_SLOTS_MAX);
++        return DLLAMA_STATE_SLOTS_MAX;
++    }
++    return (NnUint)n;
++}
++
+ // Positional buffers (one row per position): Qwen3.5 full-attention layers and llama-family layers.
+ static bool isPositionalName(const char *name) {
+     return std::strcmp(name, "full_k_cache") == 0 || std::strcmp(name, "full_v_cache") == 0 ||
+@@ -21,9 +40,10 @@ static bool isWholeStateName(const char *name) {
+ 
+ NnStateStore::NnStateStore(NnNodeConfig *nodeConfig, NnByte **buffers) {
+     nodeIndex = nodeConfig->nodeIndex;
+-    for (NnUint i = 0; i < DLLAMA_STATE_SLOTS; i++) {
+-        slots[i].isUsed = false;
+-        slots[i].nPositions = 0;
++    slots.resize(readStateSlotCount());
++    for (Slot &s : slots) {
++        s.isUsed = false;
++        s.nPositions = 0;
+     }
+     for (NnUint i = 0; i < nodeConfig->nBuffers; i++) {
+         NnBufferConfig *config = &nodeConfig->buffers[i];
+@@ -47,12 +67,25 @@ NnStateStore::NnStateStore(NnNodeConfig *nodeConfig, NnByte **buffers) {
+             parts.push_back(part);
+         }
+     }
++    if (!parts.empty()) {
++        printf("[state] node %u: %zu state slots (DLLAMA_STATE_SLOTS)\n", nodeIndex, slots.size());
++        fflush(stdout);
++    }
+ }
+ 
+ bool NnStateStore::isSupported() {
+     return !parts.empty();
+ }
+ 
++bool NnStateStore::isSlotInRange(NnUint slot, const char *action) {
++    if (slot < slots.size())
++        return true;
++    printf("[state] node %u: cannot %s slot %u, this node has only %zu slots (is DLLAMA_STATE_SLOTS the same on every node?)\n",
++        nodeIndex, action, slot, slots.size());
++    fflush(stdout);
++    return false;
++}
++
+ NnSize NnStateStore::bytesFor(NnUint nPositions) {
+     NnSize total = 0;
+     for (const Part &part : parts)
+@@ -61,7 +94,7 @@ NnSize NnStateStore::bytesFor(NnUint nPositions) {
+ }
+ 
+ bool NnStateStore::save(NnUint slot, NnUint nPositions) {
+-    if (slot >= DLLAMA_STATE_SLOTS || !isSupported())
++    if (!isSupported() || !isSlotInRange(slot, "save"))
+         return false;
+     for (const Part &part : parts) {
+         if (part.rowBytes > 0 && nPositions > part.nRows)
+@@ -90,7 +123,7 @@ bool NnStateStore::save(NnUint slot, NnUint nPositions) {
+ }
+ 
+ bool NnStateStore::load(NnUint slot, NnUint nPositions) {
+-    if (slot >= DLLAMA_STATE_SLOTS || !isSupported())
++    if (!isSupported() || !isSlotInRange(slot, "load"))
+         return false;
+     Slot *s = &slots[slot];
+     if (!s->isUsed || s->nPositions != nPositions) {
+@@ -113,7 +146,7 @@ bool NnStateStore::load(NnUint slot, NnUint nPositions) {
+ }
+ 
+ bool NnStateStore::drop(NnUint slot) {
+-    if (slot >= DLLAMA_STATE_SLOTS)
++    if (!isSlotInRange(slot, "drop"))
+         return false;
+     std::vector<NnByte>().swap(slots[slot].data);
+     slots[slot].isUsed = false;
+diff --git a/src/nn/nn-state.hpp b/src/nn/nn-state.hpp
+index bc295c1..77f771c 100644
+--- a/src/nn/nn-state.hpp
++++ b/src/nn/nn-state.hpp
+@@ -4,8 +4,16 @@
+ #include "nn-core.hpp"
+ #include <vector>
+ 
+-// Number of in-memory conversation-state slots each node keeps.
+-#define DLLAMA_STATE_SLOTS 4
++// Number of in-memory conversation-state slots each node keeps comes from the environment variable
++// DLLAMA_STATE_SLOTS (default 8, at most 32). Every node (root and workers) reads it for itself, so set the same
++// value on all of them. If they differ, a node with fewer slots refuses the extra ones (save/load return false),
++// and the root then treats that save or restore as failed: nothing is ever restored half-way.
++#define DLLAMA_STATE_SLOTS_DEFAULT 8
++#define DLLAMA_STATE_SLOTS_MAX 32
++
++// Reads DLLAMA_STATE_SLOTS. A missing value gives the default; a value that is not a whole number from 1 to the
++// maximum is reported and replaced (too big -> the maximum, anything else -> the default).
++NnUint readStateSlotCount();
+ 
+ // Keeps copies of one node's conversation state (its slice of the KV cache plus, for Qwen3.5, the running
+ // linear-attention state) in memory, so a long fixed opening prompt is read once and restored later in about a
+@@ -30,15 +38,19 @@ private:
+         std::vector<NnByte> data;
+     };
+     std::vector<Part> parts;
+-    Slot slots[DLLAMA_STATE_SLOTS];
++    std::vector<Slot> slots; // readStateSlotCount() of them
+     NnUint nodeIndex;
+ 
++    // False (with a log line) when `slot` is beyond this node's slot count.
++    bool isSlotInRange(NnUint slot, const char *action);
++
+     NnSize bytesFor(NnUint nPositions);
+ public:
+     // `buffers` is the node's buffer memory, in the same order as `nodeConfig->buffers`.
+     NnStateStore(NnNodeConfig *nodeConfig, NnByte **buffers);
+     // True when this node found buffers it can save (false e.g. for a graph without known names).
+     bool isSupported();
++    NnUint slotCount() const { return (NnUint)slots.size(); }
+     bool save(NnUint slot, NnUint nPositions);
+     // False if the slot is empty or was saved with a different nPositions: the live state is then unchanged.
+     bool load(NnUint slot, NnUint nPositions);
+diff --git a/tests/prefix-cache-test.sh b/tests/prefix-cache-test.sh
+index 2b707a7..5b3df6b 100755
+--- a/tests/prefix-cache-test.sh
++++ b/tests/prefix-cache-test.sh
+@@ -8,7 +8,7 @@
+ #   4. P + Q2, fred_prefix_messages=1                    -> expect "slot-hit"
+ #   5. P + Q2, no field                                  -> read from position 0; the answer must equal 4's
+ #                                                           (proves the restored state is right for a new question)
+-# If the build has no working saveState (request 1 logs saved=no), 3 and 4 must instead be misses whose log line
++# If the build has no working saveState (request 1 logs saved=none), 3 and 4 must instead be misses whose log line
+ # says why, and the answers must still match.
+ #
+ # Usage: tests/prefix-cache-test.sh            (run from anywhere; builds nothing)
+@@ -114,7 +114,8 @@ check "3 same answer as 1" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer3.txt")"
+ [ -s "$LOG_DIR/answer4.txt" ] && cmp -s "$LOG_DIR/answer4.txt" "$LOG_DIR/answer5.txt"
+ check "5 P+Q2 from position 0 matches 4" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer5.txt")"
+ 
+-if [ "$(field 1 saved)" = "yes" ]; then
++saved1="$(field 1 saved)"
++if [ -n "$saved1" ] && [ "$saved1" != "none" ]; then  # saved= lists the saved stage numbers
+     MODE="state saving built in"
+     [ "$(field 3 path)" = "slot-hit" ]; check "3 P+Q1 again is a slot hit" $((! $?)) "$(field 3 path)"
+     [ "$(field 4 path)" = "slot-hit" ]; check "4 P+Q2 is a slot hit" $((! $?)) "$(field 4 path)"
+@@ -123,7 +124,7 @@ if [ "$(field 1 saved)" = "yes" ]; then
+     check "3 reads the prompt much faster than 1" $((! $?)) "${r3} ms vs ${r1} ms"
+ else
+     MODE="no state saving yet (stubs): hits become misses"
+-    [ "$(field 3 path)" = "slot-miss+save" ] && grep -aq "no saved slot holds this opening" "$LOG_DIR/line3.txt"
++    [ "$(field 3 path)" = "slot-miss+save" ] && grep -aq "no saved slot holds any stage" "$LOG_DIR/line3.txt"
+     check "3 is a miss and says why" $((! $?)) "$(grep -ao '(.*)' "$LOG_DIR/line3.txt")"
+     [ "$(field 4 path)" = "slot-miss+save" ]; check "4 is a miss" $((! $?)) "$(field 4 path)"
+ fi
+diff --git a/tests/prefix-tree-client.py b/tests/prefix-tree-client.py
+new file mode 100755
+index 0000000..b37ada4
+--- /dev/null
++++ b/tests/prefix-tree-client.py
+@@ -0,0 +1,86 @@
++#!/usr/bin/env python3
++"""Send one chat request to dllama-api for tests/prefix-tree-test.sh and print the answer text.
++
++Usage: prefix-tree-client.py <port> <stages> <question> [prefix] [think]
++  stages:   comma-separated opening messages, from S1, S2, S3, S4 (e.g. "S1,S2,S3"), or "other" for an unrelated
++            conversation.
++  question: q1 or q2 (the user message after the opening).
++  prefix:   "fred_prefix_messages": "-" to leave it out, "2" for an int, "1,2,3" for a list.
++  think:    "fred_think": "-" to leave it out, "true" or "false".
++"""
++import json
++import sys
++import urllib.request
++
++# S1: the agent's instructions (~300 tokens).
++S1 = (
++    "You are the FrED Copilot, a careful assistant for a desktop fiber extrusion device (FrED). "
++    "FrED melts plastic in a heated nozzle, pulls the fiber with a spool motor, cools it with a fan, "
++    "and measures its diameter with a camera. Answer briefly and plainly. "
++) + " ".join(
++    "Rule %d: before suggesting any action on the heater, the spool motor or the fan, remind the operator "
++    "that a person must be at the machine and that the 12 V switch is the emergency stop." % i
++    for i in range(1, 9)
++)
++
++# S2: the project context (~150 tokens).
++S2 = (
++    "# Project Context\n"
++    "The team runs five Raspberry Pi 4 boards on a wired switch. One is the hub with a touchscreen; four run "
++    "FrED units. Each unit reports nozzle temperature, spool speed, fan duty and fiber diameter every second. "
++    "Target diameter is 0.40 mm with a tolerance of 0.05 mm. The heater set point is usually 200 C. "
++    "Faults seen so far: thermistor dropouts, a slipping spool belt, a clogged nozzle and camera glare. "
++    "Logs live on the hub; the dashboard shows each unit's state with colour only for warnings."
++)
++
++# S3 and S4: two different skills lists (~100 tokens each).
++S3 = (
++    "Skills available:\n"
++    "- read_status: read the latest readings of one FrED unit.\n"
++    "- plot_diameter: draw the fiber diameter of the last ten minutes.\n"
++    "- explain_fault: describe a fault code in plain words.\n"
++    "- check_wiring: list the wiring checks for a sensor.\n"
++    "- summarise_log: summarise the hub log for one hour."
++)
++S4 = (
++    "Skills available:\n"
++    "- compare_units: compare two units' readings side by side.\n"
++    "- find_outliers: list readings far from the unit's usual range.\n"
++    "- draft_report: write a short shift report for the team.\n"
++    "- camera_snapshot: describe the latest camera frame.\n"
++    "- schedule_check: remind the team to check a unit at a set time."
++)
++
++STAGES = {"S1": S1, "S2": S2, "S3": S3, "S4": S4}
++
++QUESTIONS = {
++    "q1": "What is the capital of France? Answer in one short sentence.",
++    "q2": "Name the three primary colours of light. Answer in one short sentence.",
++}
++
++
++def main():
++    port, stages, question = int(sys.argv[1]), sys.argv[2], sys.argv[3]
++    prefix = sys.argv[4] if len(sys.argv) > 4 else "-"
++    think = sys.argv[5] if len(sys.argv) > 5 else "-"
++    if stages == "other":
++        messages = [{"role": "system", "content": "You are a terse assistant."},
++                    {"role": "user", "content": "Say hello in five words."}]
++    else:
++        messages = [{"role": "system", "content": STAGES[name]} for name in stages.split(",")]
++        messages.append({"role": "user", "content": QUESTIONS[question]})
++    body = {"model": "dllama", "messages": messages, "temperature": 0, "max_tokens": 24, "stream": False}
++    if prefix != "-":
++        numbers = [int(x) for x in prefix.split(",")]
++        body["fred_prefix_messages"] = numbers if "," in prefix else numbers[0]
++    if think != "-":
++        body["fred_think"] = think == "true"
++    req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
++                                 data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
++    with urllib.request.urlopen(req, timeout=1800) as resp:
++        reply = json.load(resp)
++    print(reply["choices"][0]["message"]["content"])
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/prefix-tree-test.sh b/tests/prefix-tree-test.sh
+new file mode 100755
+index 0000000..b932821
+--- /dev/null
++++ b/tests/prefix-tree-test.sh
+@@ -0,0 +1,190 @@
++#!/usr/bin/env bash
++# Prefix-tree test for dllama-api: multi-stage "fred_prefix_messages", DLLAMA_STATE_SLOTS and "fred_think".
++# All on localhost: 3 workers + dllama-api = 4 nodes. Opening stages: S1 (instructions), S2 (# Project Context),
++# S3 or S4 (two different skills lists); then a question (Q1 or Q2). See tests/prefix-tree-client.py.
++#
++# Phase 1 (DLLAMA_STATE_SLOTS unset on every node, so the default 8):
++#   1. [S1,S2,S3]+Q1 with [1,2,3]              -> saves stages 1, 2 and 3
++#   2. an unrelated conversation, no field      -> no-prefix (also throws away NaiveCache's conversation)
++#   3. [S1,S2,S3]+Q1 with [1,2,3] again         -> restores stage 3, same answer as 1, much less read time
++#   4. [S1,S2]+Q2 with [1,2]                    -> restores stage 2
++#   5. [S1,S2,S4]+Q2 with [1,2,3]               -> restores stage 2, saves a new stage 3 (the other skills list)
++#   6. as 1 with fred_think=true                -> the answer contains <think>, stage 3 still restored
++#   7. [S1,S2]+Q2 without the field             -> read from 0; same answer as 4 (the restored state was right)
++# Phase 2 (root DLLAMA_STATE_SLOTS=4, workers 2: a deliberate mismatch):
++#   8. as 1                                     -> stages 1 and 2 saved, stage 3 refused cleanly; same answer as 1
++#   9. as 1 again                               -> restores stage 2; the extra slot is refused again; same answer
++#
++# Usage: tests/prefix-tree-test.sh            (run from anywhere; builds nothing)
++# Env:   BIN_DIR (folder with dllama and dllama-api; default the source folder), MODEL, TOKENIZER, LOG_DIR,
++#        WORKER_PORTS ("9341 9342 9343"), API_PORT (9394), PORT_WAIT_S (600), SKIP_PHASE2 (set to 1 to skip it)
++set -u
++
++SRC="$(cd "$(dirname "$0")/.." && pwd)"
++BIN_DIR="${BIN_DIR:-$SRC}"
++MODEL="${MODEL:-/mnt/models/fred-llm/q4b/dllama_model_qwen35_4b_q40.m}"
++TOKENIZER="${TOKENIZER:-/mnt/models/fred-llm/out/dllama_tokenizer_qwen35_4b.t}"
++WORKER_PORTS=(${WORKER_PORTS:-9341 9342 9343})
++API_PORT="${API_PORT:-9394}"
++PORT_WAIT_S="${PORT_WAIT_S:-600}"
++LOG_DIR="${LOG_DIR:-/mnt/models/fred-llm/work/kvsave/logs/prefix-tree-$(date +%Y%m%d-%H%M%S)}"
++CLIENT="$SRC/tests/prefix-tree-client.py"
++mkdir -p "$LOG_DIR/bin"
++
++PIDS=()
++stop_nodes() {
++    for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
++    sleep 1
++    for p in "${PIDS[@]}"; do kill -9 "$p" 2>/dev/null; done
++    wait 2>/dev/null
++    PIDS=()
++}
++trap stop_nodes EXIT
++
++FAILS=0
++RESULTS=()
++check() { # check <name> <0|1 passed> <detail>
++    if [ "$2" = 1 ]; then RESULTS+=("PASS  $1: $3"); else RESULTS+=("FAIL  $1: $3"); FAILS=$((FAILS + 1)); fi
++}
++
++listening() { ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":$1\$"; }
++
++# Wait for the ports to be free. Never connect to a worker port to probe it: a worker treats the first
++# connection as its root.
++wait_ports_free() {
++    for port in "${WORKER_PORTS[@]}" "$API_PORT"; do
++        waited=0
++        while listening "$port"; do
++            if [ "$waited" -ge "$PORT_WAIT_S" ]; then echo "FAIL: port $port still busy after ${PORT_WAIT_S}s"; exit 2; fi
++            sleep 2; waited=$((waited + 2))
++        done
++    done
++}
++
++# Run a private copy of the binaries, so a rebuild in the source folder during the test can't change them.
++cp "$BIN_DIR/dllama" "$BIN_DIR/dllama-api" "$LOG_DIR/bin/" || { echo "FAIL: build dllama and dllama-api first"; exit 2; }
++export DLLAMA_EMBEDDING_ON_DISK=1
++
++# start_nodes <phase> <root slots or ""> <worker slots or "">: "" leaves DLLAMA_STATE_SLOTS unset (default 8).
++start_nodes() {
++    local phase="$1" root_slots="$2" worker_slots="$3"
++    wait_ports_free
++    local addrs=()
++    for i in "${!WORKER_PORTS[@]}"; do
++        local port="${WORKER_PORTS[$i]}"
++        if [ -n "$worker_slots" ]; then
++            DLLAMA_STATE_SLOTS="$worker_slots" nice -n 19 "$LOG_DIR/bin/dllama" worker --port "$port" --nthreads 1 \
++                > "$LOG_DIR/$phase-worker$((i + 1)).log" 2>&1 &
++        else
++            env -u DLLAMA_STATE_SLOTS nice -n 19 "$LOG_DIR/bin/dllama" worker --port "$port" --nthreads 1 \
++                > "$LOG_DIR/$phase-worker$((i + 1)).log" 2>&1 &
++        fi
++        PIDS+=($!)
++        addrs+=("127.0.0.1:$port")
++    done
++    for port in "${WORKER_PORTS[@]}"; do
++        for _ in $(seq 1 120); do listening "$port" && break; sleep 0.5; done
++        listening "$port" || { echo "FAIL: worker on port $port did not start (see $LOG_DIR)"; exit 2; }
++    done
++    API_LOG="$LOG_DIR/$phase-api.log"
++    local api_args=(--port "$API_PORT" --host 127.0.0.1 --model "$MODEL" --tokenizer "$TOKENIZER"
++        --buffer-float-type q80 --max-seq-len 4096 --nthreads 1 --temperature 0 --chat-template chatml_nothink
++        --workers "${addrs[@]}")
++    if [ -n "$root_slots" ]; then
++        DLLAMA_STATE_SLOTS="$root_slots" nice -n 19 "$LOG_DIR/bin/dllama-api" "${api_args[@]}" > "$API_LOG" 2>&1 &
++    else
++        env -u DLLAMA_STATE_SLOTS nice -n 19 "$LOG_DIR/bin/dllama-api" "${api_args[@]}" > "$API_LOG" 2>&1 &
++    fi
++    local api_pid=$!
++    PIDS+=($api_pid)
++    # Wait for the API itself to answer (loading the model on 4 nodes takes a while).
++    for _ in $(seq 1 600); do
++        curl -sf "http://127.0.0.1:$API_PORT/v1/models" > /dev/null 2>&1 && break
++        kill -0 "$api_pid" 2>/dev/null || { echo "FAIL: dllama-api exited (see $API_LOG)"; exit 2; }
++        sleep 1
++    done
++    curl -sf "http://127.0.0.1:$API_PORT/v1/models" > /dev/null 2>&1 || { echo "FAIL: dllama-api not ready"; exit 2; }
++}
++
++# ask <n> <stages> <question> [prefix] [think]: sends a request, stores the answer in $LOG_DIR/answer<n>.txt, the
++# request's summary line in line<n>.txt and all its prefix-cache lines in lines<n>.txt.
++ask() {
++    local n="$1"; shift
++    local before
++    before=$(wc -l < "$API_LOG")
++    if ! python3 -I "$CLIENT" "$API_PORT" "$@" > "$LOG_DIR/answer$n.txt" 2> "$LOG_DIR/client$n.err"; then
++        echo "request $n failed: $(tail -1 "$LOG_DIR/client$n.err")"
++    fi
++    tail -n +"$((before + 1))" "$API_LOG" | grep -a "prefix-cache:\|\[state\]" > "$LOG_DIR/lines$n.txt"
++    grep -a "prefix-cache: path=" "$LOG_DIR/lines$n.txt" | tail -1 > "$LOG_DIR/line$n.txt"
++    echo "request $n: $(cat "$LOG_DIR/line$n.txt")"
++    grep -a "prefix-cache: \(restored\|saved\|saving\|skipping\|could not\|evicting\|not saving\)" "$LOG_DIR/lines$n.txt" \
++        | sed 's/^.*prefix-cache: /           /'
++    echo "           answer: $(tr '\n' ' ' < "$LOG_DIR/answer$n.txt")"
++}
++field() { grep -ao " $2=[^ ]*" "$LOG_DIR/line$1.txt" | head -1 | cut -d= -f2; }       # field <n> <key>
++read_ms() { field "$1" read | tr -d 'ms'; }
++same_answer() { [ -s "$LOG_DIR/answer$1.txt" ] && cmp -s "$LOG_DIR/answer$1.txt" "$LOG_DIR/answer$2.txt"; }
++expect() { # expect <check name> <n> <key> <value>
++    [ "$(field "$2" "$3")" = "$4" ]; check "$1" $((! $?)) "$3=$(field "$2" "$3")"
++}
++
++# ---- Phase 1 ----
++start_nodes p1 "" ""
++ask 1 S1,S2,S3 q1 1,2,3
++ask 2 other q1
++ask 3 S1,S2,S3 q1 1,2,3
++ask 4 S1,S2 q2 1,2
++ask 5 S1,S2,S4 q2 1,2,3
++ask 6 S1,S2,S3 q1 1,2,3 true
++ask 7 S1,S2 q2
++stop_nodes
++
++n_default=$(cat "$LOG_DIR"/p1-api.log "$LOG_DIR"/p1-worker*.log | grep -ac "state\] node [0-9]*: 8 state slots")
++[ "$n_default" = 4 ]; check "0 default is 8 slots on all 4 nodes" $((! $?)) "$n_default nodes say 8"
++expect "1 [S1,S2,S3]+Q1 is a miss" 1 path slot-miss+save
++expect "1 saves stages 1, 2 and 3" 1 saved 1,2,3
++expect "2 other conversation, no field" 2 path no-prefix
++expect "3 restores stage 3" 3 restored 3
++expect "3 saves nothing new" 3 saved none
++same_answer 1 3; check "3 same answer as 1" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer3.txt")"
++r1=$(read_ms 1); r3=$(read_ms 3)
++[ -n "$r1" ] && [ -n "$r3" ] && [ "$((r3 * 2))" -lt "$r1" ]
++check "3 reads much faster than 1" $((! $?)) "${r3} ms vs ${r1} ms"
++expect "4 [S1,S2]+Q2 restores stage 2" 4 restored 2
++expect "5 [S1,S2,S4]+Q2 restores stage 2" 5 restored 2
++expect "5 saves a new stage 3" 5 saved 3
++expect "6 think=true restores stage 3" 6 restored 3
++expect "6 think is on" 6 think on
++grep -aq "<think>" "$LOG_DIR/answer6.txt"; check "6 answer contains <think>" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer6.txt")"
++! grep -aq "<think>" "$LOG_DIR/answer3.txt"; check "3 (server default, nothink) has no <think>" $((! $?)) "ok"
++expect "7 no field reads from 0" 7 path no-prefix
++same_answer 4 7; check "7 same answer as 4" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer7.txt")"
++! grep -aq "FAILED\|turned off\|could not restore" "$LOG_DIR/p1-api.log"
++check "phase 1 has no failed state command" $((! $?)) "$(grep -ac 'FAILED' "$LOG_DIR/p1-api.log") failed lines"
++
++# ---- Phase 2: root has 4 slots, workers 2 ----
++if [ "${SKIP_PHASE2:-0}" != 1 ]; then
++    start_nodes p2 4 2
++    ask 8 S1,S2,S3 q1 1,2,3
++    ask 9 S1,S2,S3 q1 1,2,3
++    stop_nodes
++    expect "8 mismatch: saves stages 1 and 2 only" 8 saved 1,2
++    grep -aq "saving stage 3 in slot 2 failed" "$LOG_DIR/lines8.txt"
++    check "8 the extra slot is refused and reported" $((! $?)) "$(grep -ac 'turned off' "$LOG_DIR/lines8.txt") slot(s) turned off"
++    n_refused=$(cat "$LOG_DIR"/p2-worker*.log | grep -ac "cannot save slot 2, this node has only 2 slots")
++    [ "$n_refused" = 3 ]; check "8 every worker refused slot 2 itself" $((! $?)) "$n_refused of 3 workers"
++    same_answer 1 8; check "8 same answer as 1 despite the refused save" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer8.txt")"
++    expect "9 mismatch: restores stage 2" 9 restored 2
++    same_answer 1 9; check "9 same answer as 1" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer9.txt")"
++fi
++
++echo
++echo "Logs: $LOG_DIR"
++for r in "${RESULTS[@]}"; do echo "$r"; done
++if [ "$FAILS" -eq 0 ]; then
++    echo "prefix-tree-test: PASS (${#RESULTS[@]} checks)"
++else
++    echo "prefix-tree-test: FAIL ($FAILS of ${#RESULTS[@]} checks failed)"
++fi
++exit "$FAILS"

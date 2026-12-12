@@ -1,0 +1,125 @@
+diff --git a/src/dllama-api.cpp b/src/dllama-api.cpp
+index 75d0a2c..4b76773 100644
+--- a/src/dllama-api.cpp
++++ b/src/dllama-api.cpp
+@@ -1,3 +1,4 @@
++#include <csignal>
+ #include <cstring>
+ #include <cstdlib>
+ #include <cstdio>
+@@ -375,7 +376,22 @@ public:
+         printf("🧩 prefix-cache: %u slots (DLLAMA_STATE_SLOTS; must be the same on every node)\n", prefixSlots.count());
+     }
+ 
++    // If anything fails mid-request (most often: the client hung up, so writing the next piece fails), the
++    // model's state has already moved past what NaiveCache recorded. Qwen3.5's DeltaNet state can't be rewound,
++    // so continuing from the cache would give wrong answers: forget the cached conversation, then let the HTTP
++    // loop log the error. Saved prefix slots are unaffected (they are restored explicitly, never assumed live).
+     void complete(HttpRequest& request) {
++        try {
++            completeRequest(request);
++        } catch (...) {
++            naiveCache.clear();
++            printf("🧩 prefix-cache: request aborted; conversation cache cleared\n");
++            fflush(stdout);
++            throw;
++        }
++    }
++
++    void completeRequest(HttpRequest& request) {
+         InferenceParams params = parseRequest(request);
+ 
+         pos_t startPos = 0;
+@@ -785,6 +801,8 @@ void usage() {
+ }
+ 
+ int main(int argc, char *argv[]) {
++    // A client that hangs up mid-reply must raise a socket error (caught per request), not kill the server.
++    std::signal(SIGPIPE, SIG_IGN);
+     AppCliArgs args = AppCliArgs::parse(argc, argv, false);
+     if (args.help) {
+         usage();
+diff --git a/tests/hangup-test.sh b/tests/hangup-test.sh
+new file mode 100755
+index 0000000..adafba5
+--- /dev/null
++++ b/tests/hangup-test.sh
+@@ -0,0 +1,78 @@
++#!/bin/bash
++# Hang-up test for dllama-api (4 nodes on localhost, Qwen3.5 4B Q40, temperature 0).
++# A client that disconnects mid-reply must: not kill the server, stop the generation promptly (so the next request
++# isn't blocked), and not leave a stale conversation cache (the next follow-up must match a fresh read).
++# Env: BIN_DIR, MODEL, TOKENIZER, LOG_DIR, WORKER_PORTS ("9371 9372 9373"), API_PORT (9397)
++set -u
++SRC="$(cd "$(dirname "$0")/.." && pwd)"
++BIN_DIR="${BIN_DIR:-$SRC}"
++MODEL="${MODEL:-/mnt/models/fred-llm/q4b/dllama_model_qwen35_4b_q40.m}"
++TOKENIZER="${TOKENIZER:-/mnt/models/fred-llm/out/dllama_tokenizer_qwen35_4b.t}"
++WORKER_PORTS=(${WORKER_PORTS:-9371 9372 9373})
++API_PORT="${API_PORT:-9397}"
++LOG_DIR="${LOG_DIR:-/mnt/models/fred-llm/work/kvsave/logs/hangup-$(date +%Y%m%d-%H%M%S)}"
++mkdir -p "$LOG_DIR/bin"
++cp "$BIN_DIR/dllama" "$BIN_DIR/dllama-api" "$LOG_DIR/bin/" || { echo "FAIL: build first"; exit 2; }
++export DLLAMA_EMBEDDING_ON_DISK=1
++PIDS=()
++trap 'for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done; sleep 1; for p in "${PIDS[@]}"; do kill -9 "$p" 2>/dev/null; done' EXIT
++listening() { ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":$1\$"; }
++
++addrs=()
++for i in "${!WORKER_PORTS[@]}"; do
++    p="${WORKER_PORTS[$i]}"
++    nice -n 19 "$LOG_DIR/bin/dllama" worker --port "$p" --nthreads 1 > "$LOG_DIR/worker$((i + 1)).log" 2>&1 &
++    PIDS+=($!); addrs+=("127.0.0.1:$p")
++done
++for p in "${WORKER_PORTS[@]}"; do for _ in $(seq 1 120); do listening "$p" && break; sleep 0.5; done; done
++API_LOG="$LOG_DIR/api.log"
++nice -n 19 "$LOG_DIR/bin/dllama-api" --port "$API_PORT" --host 127.0.0.1 --model "$MODEL" --tokenizer "$TOKENIZER" \
++    --buffer-float-type q80 --max-seq-len 4096 --nthreads 1 --temperature 0 --chat-template chatml_nothink \
++    --workers "${addrs[@]}" > "$API_LOG" 2>&1 &
++API_PID=$!; PIDS+=($API_PID)
++for _ in $(seq 1 600); do curl -sf "http://127.0.0.1:$API_PORT/v1/models" > /dev/null 2>&1 && break; sleep 1; done
++
++python3 - "$API_PORT" "$API_PID" "$API_LOG" <<'EOF'
++import json, os, socket, sys, time, urllib.request
++port, api_pid, api_log = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
++URL = "http://127.0.0.1:%d/v1/chat/completions" % port
++SYS = {"role": "system", "content": "You are a helpful assistant. Answer in one short sentence."}
++Q1 = {"role": "user", "content": "Write a long story about a fiber extrusion machine."}
++Q2 = {"role": "user", "content": "What is the capital of France?"}
++
++def ask(messages, max_tokens=40):
++    body = json.dumps({"model": "m", "messages": messages, "stream": False, "max_tokens": max_tokens}).encode()
++    t = time.time()
++    with urllib.request.urlopen(urllib.request.Request(URL, body, {"Content-Type": "application/json"}), timeout=900) as r:
++        out = json.loads(r.read())["choices"][0]["message"]["content"]
++    return out, time.time() - t
++
++results = []
++def check(name, ok, detail):
++    results.append(("PASS" if ok else "FAIL") + "  " + name + ": " + detail)
++
++# 1. Stream a long reply, read a few pieces, then hang up.
++body = json.dumps({"model": "m", "messages": [SYS, Q1], "stream": True, "max_tokens": 400}).encode()
++s = socket.create_connection(("127.0.0.1", port))
++s.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
++          b"Content-Length: %d\r\n\r\n%s" % (len(body), body))
++got = b""
++while got.count(b"data: {") < 4:
++    got += s.recv(4096)
++s.close()
++t_hang = time.time()
++
++# 2. The next request (a follow-up extending the abandoned conversation) must start promptly and be correct.
++follow = [SYS, Q1, {"role": "assistant", "content": "Once upon a time"}, Q2]
++a_after, dt = ask(follow)
++check("server still running", os.path.exists("/proc/%d" % api_pid), "pid %d" % api_pid)
++check("next request not blocked", time.time() - t_hang < 120, "answered %.1f s after the hang-up" % (time.time() - t_hang))
++# 3. The same follow-up again from a clean slate (a different conversation first wipes any cache).
++ask([SYS, {"role": "user", "content": "Say hi."}], 5)
++a_fresh, _ = ask(follow)
++check("follow-up matches a fresh read", a_after == a_fresh, repr(a_after[:60]))
++log = open(api_log, errors="replace").read()
++check("abort logged and cache cleared", "request aborted; conversation cache cleared" in log, "api log")
++print("\n".join(results))
++print("hangup-test: %s" % ("PASS" if all(r.startswith("PASS") for r in results) else "FAIL"))
++EOF

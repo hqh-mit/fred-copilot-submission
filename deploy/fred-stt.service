@@ -1,0 +1,56 @@
+# fred-stt: speech to text for voice mode on host-pi (whisper.cpp's whisper-server, model base.en).
+# Installed by deploy/deploy_fleet.sh (subcommand "voice") to /etc/systemd/system/fred-stt.service.
+#
+# Runs as its own system user "fred-voice" (no login, no home, no sudo) and listens on 127.0.0.1:8091 only: the hub
+# (fleet/voice/speech.py) is its only client. It can't read /home (ProtectHome=yes), so the deploy copies the program,
+# its libraries (found through LD_LIBRARY_PATH) and the model from host-user's whisper.cpp build into
+# /opt/fred-voice/whisper (root-owned, read-only for others).
+# The model stays loaded (peak 256 MB). The hub sends one clip at a time, with an audio window (audio_ctx) sized to
+# the clip: about 3 s for a 2 s command (lead's check C1, 4 Dec 2026).
+# --convert passes each upload through ffmpeg via a temporary file that whisper-server writes into its working folder
+# (into /tmp in older builds). Both are the service's own private /tmp: ProtectSystem=strict makes the rest read-only.
+# Nice=5 keeps the hub and the kiosk responsive while it works on all four cores.
+
+[Unit]
+Description=FrED voice: speech to text (whisper-server on 127.0.0.1:8091)
+Documentation=file:///opt/fred-fleet/fleet/voice/contract.py
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=fred-voice
+Group=fred-voice
+Environment=LD_LIBRARY_PATH=/opt/fred-voice/whisper
+WorkingDirectory=/tmp
+ExecStart=/opt/fred-voice/whisper/whisper-server -m /opt/fred-voice/whisper/ggml-base.en.bin \
+          --host 127.0.0.1 --port 8091 -t 4 -nt --convert
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+Nice=5
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,134 @@
+/* Virtual 8-LED NeoPixel status strip (mirrors Adafruit 1426 on GPIO18) */
+.ledbar {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.22rem 0.45rem; background: rgba(4, 10, 14, 0.72);
+  border: 1px solid rgba(110, 190, 210, 0.22); border-radius: 3px;
+  font: 500 0.72rem/1 var(--sans); color: var(--mut); max-width: 100%;
+}
+.ledbar.compact { padding: 0.16rem 0.36rem; gap: 0.35rem; font-size: 0.68rem; }
+.led-dots { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.led-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #0a2028; box-shadow: inset 0 0 1px rgba(255,255,255,0.2);
+}
+.ledbar.compact .led-dot { width: 6px; height: 6px; }
+.led-dot:nth-child(1) { --i: 0; } .led-dot:nth-child(2) { --i: 1; }
+.led-dot:nth-child(3) { --i: 2; } .led-dot:nth-child(4) { --i: 3; }
+.led-dot:nth-child(5) { --i: 4; } .led-dot:nth-child(6) { --i: 5; }
+.led-dot:nth-child(7) { --i: 6; } .led-dot:nth-child(8) { --i: 7; }
+.led-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--txt); }
+.ledbar.quiet { justify-content: center; }          /* idle, small: the dots say it; words on hover */
+.ledbar.quiet .led-lbl { display: none; }
+
+.ledbar.tone-r { border-color: rgba(255, 56, 74, 0.72); background: rgba(58, 6, 12, 0.78); }
+.ledbar.tone-r .led-lbl { color: #ff8e99; font-weight: 700; }
+.ledbar.tone-a { border-color: rgba(255, 178, 36, 0.55); }
+.ledbar.tone-a .led-lbl { color: var(--amb); }
+.ledbar.tone-v { border-color: rgba(185, 120, 255, 0.58); }
+.ledbar.tone-v .led-lbl { color: #d6a8ff; }
+.ledbar.tone-ok { border-color: rgba(48, 224, 142, 0.52); }
+.ledbar.tone-ok .led-lbl { color: #5be3a6; }
+.ledbar.tone-p { border-color: rgba(255, 88, 200, 0.6); }
+
+/* 1. Fault / Alert: bright red alternating strobe */
+.ledbar[data-led-mode="fault_red_flash"] .led-dot {
+  animation: ledRedFlash 0.42s steps(2, end) infinite;
+}
+.ledbar[data-led-mode="fault_red_flash"] .led-dot:nth-child(even) {
+  animation-delay: 0.21s;
+}
+@keyframes ledRedFlash {
+  0%   { background: #ff2030; box-shadow: 0 0 8px #ff2030, 0 0 3px #fff; }
+  100% { background: #4a0408; box-shadow: none; }
+}
+
+/* 2. Tier 2 Adjusted: amber double-flash */
+.ledbar[data-led-mode="tier2_intervened"] .led-dot {
+  animation: ledAmberDbl 1.0s linear infinite;
+}
+@keyframes ledAmberDbl {
+  0%, 14%, 24%, 38% { background: #ffab18; box-shadow: 0 0 7px #ffab18; }
+  18%, 44%, 100%    { background: #362004; box-shadow: none; }
+}
+
+/* 3. Tier 3 27B Diagnosing: violet/cyan Knight-Rider sweep */
+.ledbar[data-led-mode="tier3_thinking"] .led-dot {
+  animation: ledScan 1.3s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 0.085s);
+}
+@keyframes ledScan {
+  0%   { background: #1a1030; box-shadow: none; }
+  45%  { background: #a768ff; box-shadow: 0 0 6px #a768ff; }
+  100% { background: #66f4ff; box-shadow: 0 0 8px #66f4ff; }
+}
+
+/* 4. Armed (press physical button): violet inward pulse */
+.ledbar[data-led-mode="armed_wait_button"] .led-dot {
+  animation: ledArmed 0.9s ease-in-out infinite;
+  animation-delay: calc((3.5 - var(--i)) * 0.06s);
+}
+@keyframes ledArmed {
+  0%, 100% { background: #3b1866; box-shadow: none; }
+  50%      { background: #cf7dff; box-shadow: 0 0 7px #cf7dff; }
+}
+
+/* 5. Heating: warm orange rising bar */
+.ledbar[data-led-mode="heating"] .led-dot {
+  animation: ledHeat 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+@keyframes ledHeat {
+  0%, 25%  { background: #3a1202; box-shadow: none; }
+  65%, 100%{ background: #ff7b18; box-shadow: 0 0 6px #ff7b18; }
+}
+
+/* 6. Running with diameter drift: amber back-and-forth sweep */
+.ledbar[data-led-mode="running_drift"] .led-dot {
+  animation: ledDrift 1.2s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 0.09s);
+}
+@keyframes ledDrift {
+  0%   { background: #472804; box-shadow: none; }
+  100% { background: #ffc028; box-shadow: 0 0 7px #ffc028; }
+}
+
+/* 7. Running in spec: steady emerald green + gliding cyan bead */
+.ledbar[data-led-mode="running_in_spec"] .led-dot {
+  background: #17b86e;
+  animation: ledInSpec 2.2s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 0.14s);
+}
+@keyframes ledInSpec {
+  0%, 70% { background: #17b86e; box-shadow: 0 0 4px rgba(23, 184, 110, 0.55); }
+  100%    { background: #8cfff0; box-shadow: 0 0 8px #5df5e2; }
+}
+
+/* 8. Party Mode (idle only): smooth rainbow wave */
+.ledbar[data-led-mode="party"] .led-dot {
+  animation: ledParty 1.2s linear infinite;
+  animation-delay: calc(var(--i) * -0.15s);
+}
+@keyframes ledParty {
+  0%   { background: #ff3870; box-shadow: 0 0 6px #ff3870; }
+  25%  { background: #ffd028; box-shadow: 0 0 6px #ffd028; }
+  50%  { background: #30f090; box-shadow: 0 0 6px #30f090; }
+  75%  { background: #38c8ff; box-shadow: 0 0 6px #38c8ff; }
+  100% { background: #ff3870; box-shadow: 0 0 6px #ff3870; }
+}
+
+/* 9. Idle Ready (FMEA E6: never off): dim cyan center heartbeat */
+.ledbar[data-led-mode="idle_ready"] .led-dot {
+  background: #0b242c;
+}
+.ledbar[data-led-mode="idle_ready"] .led-dot:nth-child(4),
+.ledbar[data-led-mode="idle_ready"] .led-dot:nth-child(5) {
+  animation: ledIdleBeat 2.8s ease-in-out infinite;
+}
+@keyframes ledIdleBeat {
+  0%, 100% { background: #145868; box-shadow: 0 0 3px rgba(36, 191, 212, 0.35); }
+  50%      { background: #36d8ec; box-shadow: 0 0 7px rgba(54, 216, 236, 0.75); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledbar .led-dot { animation: none !important; }
+}

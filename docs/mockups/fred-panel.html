@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Mockup: FrED panel in the fleet dashboard</title>
+<!-- Self-contained mockup (docs/HEADLESS_FRED.md). Jarvis Dash look per DESIGN.md. Every number is made up. -->
+<style>
+:root {
+  --bg: #04090b; --panel: rgba(120,190,200,.03);
+  --line-rgb: 120,200,210; --line: rgba(var(--line-rgb), .13); --line2: rgba(var(--line-rgb), .30);
+  --lbl: #82b3ba; --txt: #e4eef0; --mut: #9db2b6; --dim: #6f878c; --now: #c8f3f6;
+  --red: #ff5b6e; --red-rgb: 255,91,110; --amb: #ffb547; --amb-rgb: 255,181,71;
+  --grey: #a3adb0; --grey-rgb: 163,173,176; --sleep: #a7acff; --sleep-rgb: 167,172,255; --ok: #4f8c94;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); font-size: 16px; }
+body { margin: 0; color: var(--txt); font: 1rem/1.4 var(--sans); background: var(--bg); font-variant-numeric: tabular-nums; }
+#page { max-width: 92rem; margin: 0 auto; padding: 0.875rem 1.25rem 1.75rem; position: relative; }
+.lbl { margin: 0; font: 600 0.7188rem/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--lbl); }
+button { font: inherit; color: inherit; }
+.hb { --c: var(--line-rgb); cursor: pointer; border: 0; min-height: 2.75rem; padding: 0.4375rem 0.875rem; color: var(--txt);
+  font: 500 0.875rem/1.1 var(--sans); background: rgba(var(--c), .04); box-shadow: inset 0 0 0 1px rgba(var(--c), .28);
+  display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap;
+  clip-path: polygon(0.3125rem 0, 100% 0, 100% calc(100% - 0.3125rem), calc(100% - 0.3125rem) 100%, 0 100%, 0 0.3125rem); }
+.hb:hover { background: rgba(var(--c), .14); box-shadow: inset 0 0 0 1px rgba(var(--c), .6); }
+.hb.pri { background: rgba(var(--c), .12); box-shadow: inset 0 0 0 1px rgba(var(--c), .55); color: #f4fbfc; }
+.hb.warnbtn { --c: var(--amb-rgb); color: var(--amb); background: rgba(var(--amb-rgb), .1); }
+.hb.armbtn { --c: var(--sleep-rgb); color: var(--sleep); }
+.hb.sq { width: 2.75rem; justify-content: center; padding: 0; font: 500 1.125rem var(--mono); }
+.hb.stop { --c: var(--red-rgb); color: #fff; font-weight: 650; background: rgba(var(--red-rgb), .78); box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), 1); }
+.hb.stop.big { min-height: 3.5rem; font-size: 1.0625rem; padding: 0 1.5rem; letter-spacing: .04em; }
+.pnl { position: relative; padding: 0.8125rem 1rem 0.9375rem; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.pnl::before { content: ""; position: absolute; inset: -1px; pointer-events: none; --k: var(--line2);
+  background:
+    linear-gradient(var(--k), var(--k)) top left / 0.625rem 1px, linear-gradient(var(--k), var(--k)) top left / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) top right / 0.625rem 1px, linear-gradient(var(--k), var(--k)) top right / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) bottom left / 0.625rem 1px, linear-gradient(var(--k), var(--k)) bottom left / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) bottom right / 0.625rem 1px, linear-gradient(var(--k), var(--k)) bottom right / 1px 0.625rem;
+  background-repeat: no-repeat; }
+.ph { display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.6875rem; }
+.ph .rule { flex: 1; height: 1px; background: var(--line); }
+.ph .ctr { font: 500 0.8438rem var(--sans); color: var(--mut); white-space: nowrap; }
+.word { font: 600 0.6875rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 0.25rem 0.375rem; white-space: nowrap; }
+.word.amb { color: var(--amb); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .6); }
+.word.vio { color: var(--sleep); box-shadow: inset 0 0 0 1px rgba(var(--sleep-rgb), .6); }
+.word.grey { color: var(--grey); border: 1px dashed rgba(var(--grey-rgb), .7); }
+.lamp { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--ok); display: inline-block; flex-shrink: 0; }
+.st-running .lamp { background: transparent; border: 1.5px solid var(--amb); width: 0.625rem; height: 0.625rem; }
+.st-stale .lamp { background: transparent; border: 1.5px dashed var(--grey); width: 0.625rem; height: 0.625rem; }
+
+/* Header */
+.top { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding-bottom: 0.875rem; border-bottom: 1px solid var(--line); }
+.brand { font: 600 1.0625rem var(--sans); letter-spacing: .02em; }
+.brand span { color: var(--dim); font-weight: 400; }
+.tabs { display: flex; gap: 0.25rem; }
+.tab { border: 0; background: none; cursor: pointer; min-height: 2.75rem; padding: 0 0.875rem; color: var(--mut); font: 500 0.9375rem var(--sans); }
+.tab.on { color: var(--txt); box-shadow: inset 0 -2px 0 var(--now); }
+.spacer { flex: 1; }
+.mock { font: 0.78rem var(--sans); color: var(--dim); border: 1px dashed var(--line2); padding: 0.25rem 0.5rem; }
+
+/* Mode bar */
+.modebar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.875rem 0; }
+.seg { display: inline-flex; box-shadow: inset 0 0 0 1px var(--line2); }
+.seg button { border: 0; background: none; cursor: pointer; min-height: 2.75rem; padding: 0 1rem; color: var(--mut); font: 500 0.875rem var(--sans); }
+.seg button.on { background: rgba(var(--line-rgb), .14); color: #f4fbfc; box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .55); }
+.seg button.pend { color: var(--amb); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .55); }
+.confirm { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0.75rem; font: 0.875rem/1.4 var(--sans);
+  background: rgba(var(--amb-rgb), .06); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .45); }
+
+/* Machine picker */
+.picker { display: flex; gap: 0.375rem; flex-wrap: wrap; margin-bottom: 0.875rem; }
+.picker .hb { gap: 0.5rem; }
+.picker .hb.on { --c: var(--line-rgb); background: rgba(var(--c), .14); box-shadow: inset 0 0 0 1px rgba(var(--c), .7); }
+
+/* Layout */
+.grid { display: grid; grid-template-columns: 1.15fr 1fr 0.95fr; gap: 0.875rem; align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+.col { display: grid; gap: 0.875rem; }
+.reading { display: flex; align-items: baseline; gap: 0.5rem; margin: 0.125rem 0 0.5rem; }
+.reading .v { font: 300 2.375rem/1 var(--mono); }
+.reading .u { font: 500 0.9375rem var(--sans); color: var(--mut); }
+.reading .src { margin-left: auto; text-align: right; font: 0.78rem/1.3 var(--sans); color: var(--dim); }
+.chart { display: block; width: 100%; height: 7.5rem; }
+.chart .grid-l { stroke: var(--line); stroke-width: 1; }
+.chart .sp { stroke: rgba(var(--sleep-rgb), .55); stroke-dasharray: 4 4; stroke-width: 1; }
+.chart .ln { fill: none; stroke: rgba(var(--line-rgb), .75); stroke-width: 1.5; }
+.chart .area { fill: rgba(var(--line-rgb), .08); }
+.chart text { font: 0.6875rem var(--mono); fill: var(--dim); }
+.kv { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.375rem 0.75rem; font: 0.875rem/1.4 var(--sans); }
+.kv dt { font: 600 0.6875rem/1.9 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lbl); margin: 0; }
+.kv dd { margin: 0; }
+.kv .m { color: var(--mut); }
+.kv .a { color: var(--amb); }
+.cam { display: block; width: 100%; aspect-ratio: 4 / 3; background: #071114; box-shadow: inset 0 0 0 1px var(--line); }
+.camnote { margin-top: 0.5rem; font: 0.8125rem var(--sans); color: var(--mut); display: flex; justify-content: space-between; }
+
+/* Setpoint rows */
+.sp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0.375rem; align-items: center; padding: 0.4375rem 0; border-top: 1px solid var(--line); }
+.sp-row:first-of-type { border-top: 0; }
+.sp-row .name { font: 0.875rem var(--sans); color: var(--mut); }
+.sp-row .name b { display: block; color: var(--txt); font: 500 1.125rem var(--mono); }
+.sp-row .name small { color: var(--dim); font-size: 0.75rem; }
+.sp-row.changed .name b { color: var(--amb); }
+.sp-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+
+/* Safety guard */
+.guard { display: grid; gap: 0.5rem; }
+.gl { display: flex; align-items: center; gap: 0.625rem; font: 0.875rem var(--sans); }
+.gl .k { color: var(--mut); flex: 1; }
+.gl .v { font: 500 0.875rem var(--mono); }
+.armed { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.625rem 0.75rem; margin-top: 0.75rem; font: 0.9375rem/1.4 var(--sans);
+  background: rgba(var(--sleep-rgb), .07); box-shadow: inset 0 0 0 1px rgba(var(--sleep-rgb), .55); }
+.armed .count { font: 300 1.75rem/1 var(--mono); color: var(--sleep); min-width: 3ch; }
+.stoprow { display: flex; gap: 0.5rem; margin-top: 0.875rem; }
+.stoprow .hb { flex: 1; justify-content: center; }
+.cores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; margin: 0.25rem 0 0.625rem; }
+.core { padding: 0.5rem 0.375rem; text-align: center; font: 0.75rem/1.3 var(--sans); color: var(--mut); box-shadow: inset 0 0 0 1px var(--line); }
+.core b { display: block; font: 500 0.875rem var(--mono); color: var(--txt); }
+.core.fred { box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .55); background: rgba(var(--line-rgb), .07); }
+.foot { margin-top: 1.25rem; font: 0.8125rem/1.5 var(--sans); color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="page">
+
+  <div class="top">
+    <div class="brand">FrED Copilot <span>· fleet</span></div>
+    <div class="tabs">
+      <button class="tab">Fleet</button>
+      <button class="tab">Control</button>
+      <button class="tab on">FrED</button>
+      <button class="tab">Team</button>
+    </div>
+    <div class="spacer"></div>
+    <span class="mock" title="Every number on this page is made up, to show the layout.">Mockup · made-up numbers</span>
+    <button class="hb stop" title="Stops every FrED at once: heater, fan and motors off on all four. One press, no confirm.">STOP ALL</button>
+  </div>
+
+  <div class="modebar">
+    <p class="lbl">Model mode</p>
+    <div class="seg" role="group" aria-label="Model mode">
+      <button title="No model on the FrED Pis. Each FrED runs its full app with its own window and camera.">Normal</button>
+      <button class="on" title="One model split over all four FrED Pis (Qwen3.5 9B now). Their screens and vision run here on host-pi.">Shared model</button>
+      <button class="pend" title="Each FrED Pi runs its own small model (Qwen3.5 4B). Their screens and vision run here on host-pi.">Own model</button>
+    </div>
+    <div class="confirm">
+      <span>Switch all four FrEDs to <b>Own model</b>? The shared model stops and each Pi loads its own. Running machines keep heating.</span>
+      <button class="hb warnbtn">Switch</button>
+      <button class="hb">Cancel</button>
+    </div>
+  </div>
+
+  <div class="picker">
+    <button class="hb st-idle" title="hung-pi: online, idle"><span class="lamp"></span>hung-pi</button>
+    <button class="hb on st-running" title="isaac-pi: FrED running"><span class="lamp"></span>isaac-pi <span class="word amb">Running</span></button>
+    <button class="hb st-stale" title="baran-pi: no data for 14 s"><span class="lamp"></span>baran-pi <span class="word grey">Stale</span></button>
+    <button class="hb st-idle" title="yoon-pi: online, idle"><span class="lamp"></span>yoon-pi</button>
+  </div>
+
+  <div class="grid">
+    <!-- Column 1: what the machine is doing -->
+    <div class="col">
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Temperature</p><span class="rule"></span><span class="ctr">last 10 min</span></div>
+        <div class="reading">
+          <span class="v">94.6</span><span class="u">°C</span>
+          <span class="src" title="Thermistor on MCP3008 channel 0, read by fred-core on isaac-pi at 2 Hz, then filtered.">set 95 °C<br>heater 38 %</span>
+        </div>
+        <svg class="chart" viewBox="0 0 400 120" preserveAspectRatio="none" aria-label="Temperature over the last 10 minutes">
+          <line class="grid-l" x1="0" y1="20" x2="400" y2="20"/><line class="grid-l" x1="0" y1="60" x2="400" y2="60"/><line class="grid-l" x1="0" y1="100" x2="400" y2="100"/>
+          <line class="sp" x1="0" y1="34" x2="400" y2="34"/>
+          <path class="area" d="M0 110 C40 100 70 70 110 50 C150 33 180 30 220 36 C260 40 300 33 340 35 C370 36 390 34 400 35 L400 120 L0 120 Z"/>
+          <path class="ln" d="M0 110 C40 100 70 70 110 50 C150 33 180 30 220 36 C260 40 300 33 340 35 C370 36 390 34 400 35"/>
+          <text x="4" y="16">100</text><text x="4" y="96">80</text>
+        </svg>
+      </section>
+
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Diameter</p><span class="rule"></span><span class="ctr">last 10 min</span></div>
+        <div class="reading">
+          <span class="v">0.36</span><span class="u">mm</span>
+          <span class="src" title="Measured from isaac-pi's camera frames by host-pi (Shared model mode), 2 frames per second, average of the last 10.">target 0.35 mm<br>measured on host-pi</span>
+        </div>
+        <svg class="chart" viewBox="0 0 400 120" preserveAspectRatio="none" aria-label="Diameter over the last 10 minutes">
+          <line class="grid-l" x1="0" y1="20" x2="400" y2="20"/><line class="grid-l" x1="0" y1="60" x2="400" y2="60"/><line class="grid-l" x1="0" y1="100" x2="400" y2="100"/>
+          <line class="sp" x1="0" y1="66" x2="400" y2="66"/>
+          <path class="ln" d="M0 30 L30 38 L60 52 L90 47 L120 60 L150 70 L180 63 L210 58 L240 66 L270 61 L300 69 L330 64 L360 60 L400 62"/>
+          <text x="4" y="16">0.40</text><text x="4" y="96">0.30</text>
+        </svg>
+      </section>
+
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Motors and fan</p><span class="rule"></span></div>
+        <dl class="kv">
+          <dt>Spool</dt><dd title="Encoder on the spool motor, read by fred-core.">22.4 RPM <span class="m">· set 22</span></dd>
+          <dt>Extruder</dt><dd title="Commanded stepper speed (open loop).">6.0 RPM</dd>
+          <dt>Fan</dt><dd title="PWM duty sent to the fan.">30 %</dd>
+          <dt>Loop period</dt><dd title="How long fred-core's control loop took, averaged over the last minute. Stock app target: 0.18 s.">0.18 s <span class="m">· on core 0</span></dd>
+        </dl>
+      </section>
+    </div>
+
+    <!-- Column 2: camera and setpoints -->
+    <div class="col">
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Camera</p><span class="rule"></span><span class="ctr">isaac-pi</span></div>
+        <svg class="cam" viewBox="0 0 320 240" aria-label="Camera view of the fibre with detected edges">
+          <rect width="320" height="240" fill="#0a1a1e"/>
+          <rect x="0" y="104" width="320" height="30" fill="#1d3a40"/>
+          <line x1="0" y1="104" x2="320" y2="104" stroke="#a7acff" stroke-width="1.5"/>
+          <line x1="0" y1="134" x2="320" y2="134" stroke="#a7acff" stroke-width="1.5"/>
+          <text x="10" y="22" fill="#6f878c" font-family="monospace" font-size="11">edges found · 30 px apart</text>
+        </svg>
+        <div class="camnote"><span title="Frames from isaac-pi's USB camera, sent to host-pi at 2 per second.">2 frames/s · 0.4 s old</span><button class="hb" title="Re-measure the pixels-per-mm with the calibration wire.">Calibrate</button></div>
+      </section>
+
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Setpoints</p><span class="rule"></span><span class="ctr">sent to fred-core</span></div>
+        <div class="sp-row changed">
+          <div class="name">Temperature <b>100 °C</b><small>was 95 · allowed 65–150</small></div>
+          <button class="hb sq" aria-label="Lower">−</button><button class="hb sq" aria-label="Raise">+</button><span></span>
+        </div>
+        <div class="sp-row">
+          <div class="name">Target diameter <b>0.35 mm</b><small>allowed 0.30–0.60</small></div>
+          <button class="hb sq" aria-label="Lower">−</button><button class="hb sq" aria-label="Raise">+</button><span></span>
+        </div>
+        <div class="sp-row">
+          <div class="name">Spool speed <b>22 RPM</b><small>open loop</small></div>
+          <button class="hb sq" aria-label="Lower">−</button><button class="hb sq" aria-label="Raise">+</button><span></span>
+        </div>
+        <div class="sp-row">
+          <div class="name">Extruder <b>6.0 RPM</b><small>allowed 0–20</small></div>
+          <button class="hb sq" aria-label="Lower">−</button><button class="hb sq" aria-label="Raise">+</button><span></span>
+        </div>
+        <div class="sp-row">
+          <div class="name">Fan <b>30 %</b><small>allowed 0–100</small></div>
+          <button class="hb sq" aria-label="Lower">−</button><button class="hb sq" aria-label="Raise">+</button><span></span>
+        </div>
+        <div class="confirm sp-actions">
+          <span>Send temperature <b>95 → 100 °C</b> to isaac-pi?</span>
+          <button class="hb warnbtn">Send</button><button class="hb">Cancel</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Column 3: safety and the model -->
+    <div class="col">
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Safety guard</p><span class="rule"></span><span class="ctr">runs on isaac-pi</span></div>
+        <div class="guard">
+          <div class="gl" title="fred-core turns the heater off and latches it above this temperature. A human has to clear it."><span class="lamp"></span><span class="k">Over-temperature cutoff</span><span class="v">160 °C</span></div>
+          <div class="gl" title="Time since the last setpoint message from host-pi. Over 2 s: heater and motors off."><span class="lamp"></span><span class="k">Link to host-pi</span><span class="v">0.3 s</span></div>
+          <div class="gl" title="Thermistor reading is inside the plausible range (not open or shorted)."><span class="lamp"></span><span class="k">Thermistor</span><span class="v">OK</span></div>
+        </div>
+        <div class="armed">
+          <span class="count">27</span>
+          <span>Press the <b>green button on isaac-pi</b> to start. Nothing moves until then.</span>
+          <button class="hb">Cancel</button>
+        </div>
+        <div class="stoprow">
+          <button class="hb stop big" title="Heater, fan and motors off on isaac-pi. One press, no confirm. The 12 V switch is the real e-stop.">STOP isaac-pi</button>
+        </div>
+      </section>
+
+      <section class="pnl">
+        <div class="ph"><p class="lbl">Model on this Pi</p><span class="rule"></span><span class="word amb" title="Serving an answer right now.">Busy</span></div>
+        <div class="cores" title="Each Pi 4 has 4 CPU cores. fred-core is pinned to core 0; the model can only use cores 1–3.">
+          <div class="core fred"><b>12 %</b>core 0<br>fred-core</div>
+          <div class="core"><b>97 %</b>core 1<br>model</div>
+          <div class="core"><b>96 %</b>core 2<br>model</div>
+          <div class="core"><b>98 %</b>core 3<br>model</div>
+        </div>
+        <dl class="kv">
+          <dt>Mode</dt><dd>Shared model <span class="m">· worker 2 of 4</span></dd>
+          <dt>Model</dt><dd title="Published distributed-llama Q40 file, 4.5 bits per weight.">Qwen3.5 9B, 4-bit</dd>
+          <dt>Writing</dt><dd title="Measured on the 4 FrED Pis on 3 Dec: about 2 tokens per second.">~2 tokens/s</dd>
+          <dt>Pi temp</dt><dd class="a" title="CPU temperature from vcgencmd. Soft limit 80 °C, hard limit 85 °C.">78 °C · near soft limit</dd>
+          <dt>Memory</dt><dd title="Used by the model worker on this Pi (measured 1.2–1.3 GB on 3 Dec).">1.3 GB <span class="m">of 3.7</span></dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+
+  <p class="foot">Mockup for docs/HEADLESS_FRED.md. Every number is made up. Things to look at: the mode switch with its two-press confirm, setpoints that only go to the Pi after "Send", the safety guard that runs on the FrED Pi itself, Start through the GPIO23 button, and Stop always one press.</p>
+</div>
+</body>
+</html>

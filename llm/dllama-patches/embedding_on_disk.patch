@@ -1,0 +1,120 @@
+diff -ru original/src/graphs/llama-graph.cpp patched/src/graphs/llama-graph.cpp
+--- original/src/graphs/llama-graph.cpp	2026-12-03 19:49:04.020297354 -0500
++++ patched/src/graphs/llama-graph.cpp	2026-12-03 19:55:39.817109974 -0500
+@@ -594,7 +594,8 @@
+ #if DEBUG_USE_MMAP_FOR_WEIGHTS
+     assert(net->netConfig.nNodes == 1u);
+ #else
+-    std::unique_ptr<MmapFile, void(*)(MmapFile *)> fdPtr(&file, closeMmapFile);
++    std::unique_ptr<MmapFile, void(*)(MmapFile *)> fdPtr(&file,
++        embeddingOnDisk() ? keepMmapFileForEmbedding : closeMmapFile);
+     printf("💿 Loading weights...\n");
+ #endif
+ 
+diff -ru original/src/graphs/qwen35-graph.cpp patched/src/graphs/qwen35-graph.cpp
+--- original/src/graphs/qwen35-graph.cpp	2026-12-03 19:49:04.020297354 -0500
++++ patched/src/graphs/qwen35-graph.cpp	2026-12-03 19:55:39.817483996 -0500
+@@ -511,7 +511,8 @@
+     // CPU ops retain pointers into the mapping in this debug mode.
+     assert(nNodes == 1u);
+ #else
+-    std::unique_ptr<MmapFile, void(*)(MmapFile *)> fdPtr(&file, closeMmapFile);
++    std::unique_ptr<MmapFile, void(*)(MmapFile *)> fdPtr(&file,
++        embeddingOnDisk() ? keepMmapFileForEmbedding : closeMmapFile);
+ #endif
+     printf("💿 Loading weights...\n");
+     NnSize offset = h->headerSize;
+diff -ru original/src/mmap.hpp patched/src/mmap.hpp
+--- original/src/mmap.hpp	2026-12-03 19:49:04.026297484 -0500
++++ patched/src/mmap.hpp	2026-12-03 19:55:39.816794019 -0500
+@@ -2,6 +2,7 @@
+ #define MMAP_HPP
+ 
+ #include <cstdio>
++#include <cstdlib>
+ #include <stdexcept>
+ #ifdef _WIN32
+ #include <windows.h>
+@@ -69,6 +70,28 @@
+ #endif
+ }
+ 
++// FrED patch: when DLLAMA_EMBEDDING_ON_DISK=1, the root keeps the word table
++// (token embedding, stored as F32) in the mapped model file instead of copying
++// it into RAM. Each token reads one row, so the OS only pages in rows in use.
++inline bool embeddingOnDisk() {
++    const char *value = std::getenv("DLLAMA_EMBEDDING_ON_DISK");
++    return value != nullptr && value[0] == '1';
++}
++
++inline void closeMmapFile(MmapFile *file);
++
++// Used instead of closeMmapFile when the word table stays on disk: the mapping
++// must outlive loading, so it is never unmapped. Pages already copied to RAM
++// are dropped from this process, and read-ahead is turned off so a lookup
++// reads one row, not a large block.
++inline void keepMmapFileForEmbedding(MmapFile *file) {
++#ifndef _WIN32
++    madvise(file->data, file->size, MADV_DONTNEED);
++    madvise(file->data, file->size, MADV_RANDOM);
++    close(file->fd);
++#endif
++}
++
+ inline void closeMmapFile(MmapFile *file) {
+ #ifdef _WIN32
+     UnmapViewOfFile(file->data);
+diff -ru original/src/nn/nn-cpu.cpp patched/src/nn/nn-cpu.cpp
+--- original/src/nn/nn-cpu.cpp	2026-12-03 19:49:04.028040472 -0500
++++ patched/src/nn/nn-cpu.cpp	2026-12-03 19:55:39.817784810 -0500
+@@ -1,5 +1,6 @@
+ #include "nn-cpu.hpp"
+ #include "nn-cpu-ops.hpp"
++#include "../mmap.hpp"
+ #include <cassert>
+ #include <cstring>
+ #include <stdexcept>
+@@ -135,8 +136,9 @@
+         opContext->hasOutputContinuousMemory = hasPointerContinuousMemory(&opConfig->output);
+         std::memcpy(opContext->output, outputsPtr[opIndex].data(), outputsPtr[opIndex].size() * sizeof(NnByte *));
+ 
++        opContext->weightIsMapped = opConfig->code == OP_EMBEDDING && embeddingOnDisk();
+ #if not(DEBUG_USE_MMAP_FOR_WEIGHTS)
+-        if (opContext->weightSize.nBytes > 0)
++        if (opContext->weightSize.nBytes > 0 && !opContext->weightIsMapped)
+             opContext->weight = allocAlignedBuffer(opContext->weightSize.nBytes);
+         else
+             opContext->weight = nullptr;
+@@ -155,7 +157,7 @@
+         delete[] context->input;
+         delete[] context->output;
+ #if not(DEBUG_USE_MMAP_FOR_WEIGHTS)
+-        if (context->weightSize.nBytes > 0)
++        if (context->weightSize.nBytes > 0 && !context->weightIsMapped)
+             releaseAlignedBuffer(context->weight);
+ #endif
+     }
+@@ -223,6 +225,12 @@
+     assert(offset == 0u);
+     context->weight = weight;
+ #else
++    if (context->weightIsMapped) {
++        if (offset != 0u || nBytes != context->weightSize.nBytes)
++            throw std::runtime_error("A mapped weight must be loaded whole");
++        context->weight = weight;
++        return;
++    }
+     std::memcpy(&context->weight[offset], weight, nBytes);
+ #endif
+ }
+diff -ru original/src/nn/nn-cpu-ops.hpp patched/src/nn/nn-cpu-ops.hpp
+--- original/src/nn/nn-cpu-ops.hpp	2026-12-03 19:49:04.028040472 -0500
++++ patched/src/nn/nn-cpu-ops.hpp	2026-12-03 19:55:39.816660329 -0500
+@@ -28,6 +28,7 @@
+     bool hasOutputContinuousMemory;
+ 
+     NnByte *weight;
++    bool weightIsMapped; // true: weight points into the mapped model file (word table left on disk)
+     NnSize3D weightSize;
+ } NnCpuOpContext;
+ 

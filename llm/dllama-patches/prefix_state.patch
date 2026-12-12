@@ -1,0 +1,1197 @@
+diff --git a/Makefile b/Makefile
+index 8f29558..55129f5 100644
+--- a/Makefile
++++ b/Makefile
+@@ -57,6 +57,8 @@ nn-cpu-ops.o: src/nn/nn-cpu-ops.cpp
+ 	$(CXX) $(CXXFLAGS) -c $^ -o $@
+ nn-cpu.o: src/nn/nn-cpu.cpp
+ 	$(CXX) $(CXXFLAGS) -c $^ -o $@
++nn-state.o: src/nn/nn-state.cpp
++	$(CXX) $(CXXFLAGS) -c $^ -o $@
+ nn-cpu-test: src/nn/nn-cpu-test.cpp nn-quants.o nn-core.o nn-executor.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o
+ 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LIBS)
+ nn-cpu-ops-test: src/nn/nn-cpu-ops-test.cpp nn-quants.o nn-core.o nn-executor.o llamafile-sgemm.o nn-cpu.o
+@@ -90,9 +92,11 @@ http.o: src/http.cpp
+ 	$(CXX) $(CXXFLAGS) -c $^ -o $@
+ tokenizer-test: src/tokenizer-test.cpp nn-quants.o nn-core.o llamafile-sgemm.o nn-cpu-ops.o tokenizer.o
+ 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LIBS)
+-dllama: src/dllama.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o ${DEPS}
++dllama: src/dllama.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o nn-state.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o ${DEPS}
++	$(CXX) $(CXXFLAGS) $(filter-out %.spv, $^) -o $@ $(LIBS)
++dllama-api: src/dllama-api.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o nn-state.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o http.o ${DEPS}
+ 	$(CXX) $(CXXFLAGS) $(filter-out %.spv, $^) -o $@ $(LIBS)
+-dllama-api: src/dllama-api.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o http.o ${DEPS}
++systemone-api: src/systemone-api.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o nn-state.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o http.o ${DEPS}
+ 	$(CXX) $(CXXFLAGS) $(filter-out %.spv, $^) -o $@ $(LIBS)
+-systemone-api: src/systemone-api.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o http.o ${DEPS}
++state-test: src/state-test.cpp nn-quants.o nn-core.o nn-executor.o nn-network.o llamafile-sgemm.o nn-cpu-ops.o nn-cpu.o nn-state.o tokenizer.o graph.o llama-graph.o qwen35-graph.o app.o ${DEPS}
+ 	$(CXX) $(CXXFLAGS) $(filter-out %.spv, $^) -o $@ $(LIBS)
+diff --git a/src/app.cpp b/src/app.cpp
+index da642ca..1ae8aa3 100644
+--- a/src/app.cpp
++++ b/src/app.cpp
+@@ -188,7 +188,8 @@ static std::vector<NnExecutorDevice> resolveDevices(AppCliArgs *args, NnNetConfi
+     return devices;
+ }
+ 
+-RootLlmInference::RootLlmInference(LlmGraph *graph, NnNetExecution *execution, NnExecutor *executor, NnNetwork *network) {
++RootLlmInference::RootLlmInference(LlmGraph *graph, NnNetExecution *execution, NnExecutor *executor, NnNetwork *network,
++    NnStateStore *stateStore) {
+     assert(graph->tokenPipeIndex != UINT_MAX);
+     assert(graph->positionPipeIndex != UINT_MAX);
+     assert(graph->outputPipeIndex != UINT_MAX);
+@@ -200,6 +201,7 @@ RootLlmInference::RootLlmInference(LlmGraph *graph, NnNetExecution *execution, N
+     this->execution = execution;
+     this->executor = executor;
+     this->network = network; // May be nullptr!
++    this->stateStore = stateStore;
+ }
+ 
+ void RootLlmInference::setBatchSize(NnUint batchSize) {
+@@ -234,8 +236,64 @@ void RootLlmInference::finish() {
+     }
+ }
+ 
+-WorkerLlmInference::WorkerLlmInference(NnNetExecution *execution, NnNetwork *network) {
++static bool runLocalStateCommand(NnStateStore *store, LlmStateCommand command, NnUint slot, NnUint nPositions) {
++    if (store == nullptr)
++        return false;
++    if (command == LLM_STATE_SAVE) return store->save(slot, nPositions);
++    if (command == LLM_STATE_LOAD) return store->load(slot, nPositions);
++    if (command == LLM_STATE_DROP) return store->drop(slot);
++    return false;
++}
++
++bool RootLlmInference::runStateCommand(LlmStateCommand command, NnUint slot, NnUint nPositions) {
++    Timer timer;
++    if (network != nullptr) {
++        // Tell the workers first so they copy at the same time as the root.
++        LlmControlPacket header;
++        header.position = 0;
++        header.batchSize = LLM_STATE_COMMAND;
++        LlmStatePacket packet;
++        packet.command = (NnUint)command;
++        packet.slot = slot;
++        packet.nPositions = nPositions;
++        network->writeAll(&header, sizeof(header));
++        network->writeAll(&packet, sizeof(packet));
++    }
++    bool ok = runLocalStateCommand(stateStore, command, slot, nPositions);
++    if (network != nullptr) {
++        // Always collect every worker's answer, even after a failure, so no stray byte is left on a socket.
++        for (NnUint i = 0; i < network->nSockets; i++) {
++            NnByte status = 0;
++            network->read(i, &status, sizeof(status));
++            if (status != 1) {
++                printf("[state] worker %u (node %u) answered failed\n", i, i + 1);
++                ok = false;
++            }
++        }
++    }
++    const char *name = command == LLM_STATE_SAVE ? "save" : command == LLM_STATE_LOAD ? "load" : "drop";
++    printf("[state] all nodes: %s slot %u, %u positions: %s in %u ms\n",
++        name, slot, nPositions, ok ? "ok" : "FAILED", timer.elapsedMiliseconds());
++    fflush(stdout);
++    return ok;
++}
++
++bool RootLlmInference::saveState(NnUint slot, NnUint nPositions) {
++    return runStateCommand(LLM_STATE_SAVE, slot, nPositions);
++}
++
++bool RootLlmInference::loadState(NnUint slot, NnUint nPositions) {
++    return runStateCommand(LLM_STATE_LOAD, slot, nPositions);
++}
++
++void RootLlmInference::dropState(NnUint slot) {
++    runStateCommand(LLM_STATE_DROP, slot, 0);
++}
++
++WorkerLlmInference::WorkerLlmInference(NnNetExecution *execution, NnNetwork *network, NnStateStore *stateStore) {
+     this->isFinished = false;
++    this->wasStateCommand = false;
++    this->stateStore = stateStore;
+     this->execution = execution;
+     this->network = network;
+     this->positionPipe = (float *)execution->pipes[0];
+@@ -243,8 +301,14 @@ WorkerLlmInference::WorkerLlmInference(NnNetExecution *execution, NnNetwork *net
+ 
+ bool WorkerLlmInference::tryReadControlPacket() {
+     const unsigned long maxAttempts = 10000;
++    wasStateCommand = false;
+     if (!network->tryReadWithMaxAttempts(ROOT_SOCKET_INDEX, &controlPacket, sizeof(LlmControlPacket), maxAttempts))
+         return false;
++    if (controlPacket.batchSize == LLM_STATE_COMMAND) {
++        handleStateCommand();
++        wasStateCommand = true;
++        return true;
++    }
+     if (controlPacket.batchSize == 0) {
+         printf("🛑 Stop signal\n");
+         isFinished = true;
+@@ -256,6 +320,28 @@ bool WorkerLlmInference::tryReadControlPacket() {
+     return true;
+ }
+ 
++void WorkerLlmInference::handleStateCommand() {
++    LlmStatePacket packet;
++    network->read(ROOT_SOCKET_INDEX, &packet, sizeof(packet));
++    bool ok = runLocalStateCommand(stateStore, (LlmStateCommand)packet.command, packet.slot, packet.nPositions);
++    NnByte status = ok ? 1 : 0;
++    network->write(ROOT_SOCKET_INDEX, &status, sizeof(status));
++}
++
++// The state store needs the node's buffer memory, which only the CPU device exposes. With a GPU the buffers live
++// on the GPU, so state saving is off (saveState/loadState then return false and the caller recomputes).
++static std::unique_ptr<NnStateStore> createStateStore(std::vector<NnExecutorDevice> *devices, NnNodeConfig *nodeConfig) {
++    if (devices->size() != 1)
++        return std::unique_ptr<NnStateStore>(nullptr);
++    NnCpuDevice *cpu = dynamic_cast<NnCpuDevice *>(devices->at(0).device.get());
++    if (cpu == nullptr)
++        return std::unique_ptr<NnStateStore>(nullptr);
++    std::unique_ptr<NnStateStore> store(new NnStateStore(nodeConfig, cpu->buffers));
++    if (!store->isSupported())
++        return std::unique_ptr<NnStateStore>(nullptr);
++    return store;
++}
++
+ void runInferenceApp(AppCliArgs *args, void (*handler)(AppInferenceContext *context)) {
+     if (args->modelPath == nullptr)
+         throw std::runtime_error("Model path must be specified");
+@@ -313,7 +399,8 @@ void runInferenceApp(AppCliArgs *args, void (*handler)(AppInferenceContext *cont
+     NnRootWeightLoader weightLoader(&executor, network, nNodes);
+     model.loadGraph(args->modelPath, graph.get(), &weightLoader);
+ 
+-    RootLlmInference inference(graph.get(), &execution, &executor, network);
++    std::unique_ptr<NnStateStore> stateStore = createStateStore(&devices, rootNodeConfig);
++    RootLlmInference inference(graph.get(), &execution, &executor, network, stateStore.get());
+ 
+     if (network != nullptr) {
+         network->resetStats();
+@@ -361,7 +448,9 @@ void runWorkerApp(AppCliArgs *args) {
+             NnWorkerWeightReader weightReader(&executor, network);
+             weightReader.read();
+ 
+-            WorkerLlmInference inference(&execution, network);
++            // A new store on every (re)connection: a restarted worker has empty slots, so loadState fails safely.
++            std::unique_ptr<NnStateStore> stateStore = createStateStore(&devices, &nodeConfig);
++            WorkerLlmInference inference(&execution, network, stateStore.get());
+             bool isFirstAttempt = true;
+             bool isTurboEnabled = false;
+             clock_t startTime;
+@@ -380,6 +469,10 @@ void runWorkerApp(AppCliArgs *args) {
+                 }
+                 if (inference.isFinished)
+                     break;
++                if (inference.wasStateCommand) {
++                    isFirstAttempt = true;
++                    continue;
++                }
+ 
+                 if (args->netTurbo && !isTurboEnabled) {
+                     network->setTurbo(true);
+diff --git a/src/app.hpp b/src/app.hpp
+index 6f8f32c..f705b6a 100644
+--- a/src/app.hpp
++++ b/src/app.hpp
+@@ -3,6 +3,8 @@
+ 
+ #include "nn/nn-core.hpp"
+ #include "nn/nn-cpu.hpp"
++#include "nn/nn-network.hpp"
++#include "nn/nn-state.hpp"
+ #include "tokenizer.hpp"
+ #include "graphs/graph.hpp"
+ 
+@@ -48,9 +50,27 @@ public:
+ 
+ typedef struct {
+     NnUint position;
+-    NnUint batchSize; // 0 = stop signal
++    NnUint batchSize; // 0 = stop signal, LLM_STATE_COMMAND = an LlmStatePacket follows
+ } LlmControlPacket;
+ 
++// A batchSize no forward pass can have (nBatches is small), so a worker can never mistake a state command for a
++// forward pass. Normal forward traffic stays the same 8-byte packet as before.
++#define LLM_STATE_COMMAND 0xFFFFFFFFu
++
++enum LlmStateCommand {
++    LLM_STATE_SAVE = 1,
++    LLM_STATE_LOAD = 2,
++    LLM_STATE_DROP = 3,
++};
++
++// Sent by the root right after an LlmControlPacket with batchSize = LLM_STATE_COMMAND. Each worker answers with
++// one byte: 1 = done, 0 = failed (e.g. a load of a slot it doesn't have, because it was restarted).
++typedef struct {
++    NnUint command; // LlmStateCommand
++    NnUint slot;
++    NnUint nPositions;
++} LlmStatePacket;
++
+ class RootLlmInference {
+ public:
+     float *outputPipe;
+@@ -61,14 +81,27 @@ private:
+     NnNetExecution *execution;
+     NnExecutor *executor;
+     NnNetwork *network;
++    NnStateStore *stateStore; // May be nullptr (e.g. GPU build): then saveState/loadState return false.
+     LlmControlPacket controlPacket;
+ public:
+-    RootLlmInference(LlmGraph *graph, NnNetExecution *execution, NnExecutor *executor, NnNetwork *network);
++    RootLlmInference(LlmGraph *graph, NnNetExecution *execution, NnExecutor *executor, NnNetwork *network,
++        NnStateStore *stateStore = nullptr);
+     void setBatchSize(NnUint batchSize);
+     void setPosition(NnUint position);
+     void setToken(NnUint batchIndex, NnUint token);
+     void forward();
+     void finish();
++
++    // Save every node's (root + workers) conversation state for positions [0, nPositions) into in-memory slot
++    // `slot` (0..DLLAMA_STATE_SLOTS-1). Returns true when every node confirmed.
++    bool saveState(NnUint slot, NnUint nPositions);
++    // Restore slot `slot` on every node. Returns true only when EVERY node confirmed it had that slot with the same
++    // nPositions; on false the caller must treat the state as garbage and recompute from position 0.
++    bool loadState(NnUint slot, NnUint nPositions);
++    // Forget a slot on every node.
++    void dropState(NnUint slot);
++private:
++    bool runStateCommand(LlmStateCommand command, NnUint slot, NnUint nPositions);
+ };
+ 
+ class WorkerLlmInference {
+@@ -78,10 +111,15 @@ private:
+     float *positionPipe;
+     NnNetExecution *execution;
+     NnNetwork *network;
++    NnStateStore *stateStore; // May be nullptr: then every state command is answered with 0 (failed).
+     LlmControlPacket controlPacket;
+ public:
+-    WorkerLlmInference(NnNetExecution *execution, NnNetwork *network);
++    // True when the last packet was a state command (already handled): the caller must not run a forward pass.
++    bool wasStateCommand;
++    WorkerLlmInference(NnNetExecution *execution, NnNetwork *network, NnStateStore *stateStore = nullptr);
+     bool tryReadControlPacket();
++private:
++    void handleStateCommand();
+ };
+ 
+ typedef struct {
+diff --git a/src/dllama-api.cpp b/src/dllama-api.cpp
+index f7e6256..62ac9b8 100644
+--- a/src/dllama-api.cpp
++++ b/src/dllama-api.cpp
+@@ -6,6 +6,8 @@
+ #include <string>
+ #include <thread>
+ #include <chrono>
++#include <algorithm>
++#include <cstdint>
+ 
+ #include "tokenizer.hpp"
+ #include "app.hpp"
+@@ -148,6 +150,87 @@ public:
+     }
+ };
+ 
++// ---- FrED prefix cache ----------------------------------------------------------------------------------------
++// Why: the coding agent opens every conversation with the same ~1,400-token system prompt (instructions + tool list).
++// Reading it takes ~11 minutes on the 4 Pis. NaiveCache above only remembers ONE conversation, so any other request
++// throws it away. A request may now say `"fred_prefix_messages": k`: "my first k messages are a stable opening".
++// The first time, we save every node's state right after those k messages (saveState); later requests that start
++// with exactly the same tokens restore it (loadState) and only read the rest.
++
++static double msSince(std::chrono::steady_clock::time_point start) {
++    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
++}
++
++// 64-bit FNV-1a hash of the token ids: a quick key to find a slot. A hit is still confirmed by comparing every token.
++static uint64_t hashTokens(const int *tokens, size_t n) {
++    uint64_t h = 1469598103934665603ULL;
++    for (size_t i = 0; i < n; i++) {
++        uint32_t t = (uint32_t)tokens[i];
++        for (int b = 0; b < 4; b++) {
++            h ^= (t >> (8 * b)) & 0xFF;
++            h *= 1099511628211ULL;
++        }
++    }
++    return h;
++}
++
++// What the root remembers about each saved slot. The workers hold the actual state; this is only the index.
++class PrefixSlots {
++private:
++    struct Slot {
++        bool used;
++        uint64_t hash;
++        std::vector<int> tokens;
++        unsigned long lastUsed; // request counter, for least-recently-used eviction
++    };
++    Slot slots[DLLAMA_STATE_SLOTS];
++    unsigned long clock;
++public:
++    PrefixSlots() : clock(0) {
++        for (int i = 0; i < DLLAMA_STATE_SLOTS; i++) {
++            slots[i].used = false;
++            slots[i].hash = 0;
++            slots[i].lastUsed = 0;
++        }
++    }
++
++    // Slot holding exactly these tokens, or -1.
++    int find(uint64_t hash, const std::vector<int> &tokens) const {
++        for (int i = 0; i < DLLAMA_STATE_SLOTS; i++)
++            if (slots[i].used && slots[i].hash == hash && slots[i].tokens == tokens)
++                return i;
++        return -1;
++    }
++
++    // An empty slot if there is one, else the least recently used.
++    int pickForSave() const {
++        int best = 0;
++        for (int i = 0; i < DLLAMA_STATE_SLOTS; i++) {
++            if (!slots[i].used)
++                return i;
++            if (slots[i].lastUsed < slots[best].lastUsed)
++                best = i;
++        }
++        return best;
++    }
++
++    bool isUsed(int i) const { return slots[i].used; }
++    NnUint length(int i) const { return (NnUint)slots[i].tokens.size(); }
++    void touch(int i) { slots[i].lastUsed = ++clock; }
++
++    void set(int i, uint64_t hash, const std::vector<int> &tokens) {
++        slots[i].used = true;
++        slots[i].hash = hash;
++        slots[i].tokens = tokens;
++        touch(i);
++    }
++
++    void clear(int i) {
++        slots[i].used = false;
++        slots[i].tokens.clear();
++    }
++};
++
+ class ApiServer {
+ private:
+     RootLlmInference *inference;
+@@ -158,6 +241,48 @@ private:
+     EosDetector *eosDetector;
+     ChatTemplateGenerator *templateGenerator;
+     NaiveCache naiveCache;
++    PrefixSlots prefixSlots;
++
++    // Renders messages [0, n) with the chat template and tokenizes them as the start of a conversation.
++    // Note: this overwrites templateGenerator->buffer, so call it before generating the real prompt.
++    std::vector<int> tokenizeOpening(const std::vector<ChatMessage> &messages, size_t n) {
++        std::vector<ChatItem> items(n);
++        for (size_t i = 0; i < n; i++) {
++            items[i].role = messages[i].role;
++            items[i].message = messages[i].content;
++        }
++        GeneratedChat chat = templateGenerator->generate((unsigned int)n, items.data(), false);
++        std::vector<int> tokens(chat.length + 2);
++        int nTokens = 0;
++        tokenizer->encode((char*)chat.content, tokens.data(), &nTokens, true, true);
++        tokens.resize(nTokens);
++        return tokens;
++    }
++
++    // Reads `fred_prefix_messages` from the request. Returns how many of params.messages form the stable opening,
++    // or 0 when the field is absent or unusable (then `why` says why).
++    size_t readPrefixMessages(HttpRequest &request, const InferenceParams &params, std::string &why) {
++        const json &body = request.parsedJson;
++        if (!body.contains("fred_prefix_messages")) {
++            why = "field absent";
++            return 0;
++        }
++        const json &field = body["fred_prefix_messages"];
++        if (!field.is_number_integer()) {
++            why = "fred_prefix_messages is not an integer";
++            return 0;
++        }
++        long long k = field.get<long long>();
++        // parseRequest puts a system message with the tool list in front when the request has `tools`. It is part
++        // of the stable opening too, so it counts on top of the client's k.
++        if (!params.tools.empty())
++            k += 1;
++        if (k < 1 || (size_t)k > params.messages.size()) {
++            why = "fred_prefix_messages out of range";
++            return 0;
++        }
++        return (size_t)k;
++    }
+ 
+ public:
+     ApiServer(RootLlmInference *inference, Tokenizer *tokenizer, Sampler *sampler, AppCliArgs *args, LlmHeader *header, EosDetector *eosDetector, ChatTemplateGenerator *templateGenerator) {
+@@ -175,7 +300,20 @@ public:
+ 
+         pos_t startPos = 0;
+         std::vector<ChatMessage> deltaPrompt = params.messages;
+-        naiveCache.resolveDeltaPrompt(deltaPrompt, startPos);
++        // Path 1: NaiveCache continues the conversation it already holds (cheapest).
++        const bool extended = naiveCache.resolveDeltaPrompt(deltaPrompt, startPos);
++
++        // Prefix cache, only when NaiveCache could not help. Tokenize the opening alone first (this reuses the
++        // template buffer, so it must happen before the real prompt is generated below).
++        std::string path = extended ? "extend" : "no-prefix";
++        std::string why;
++        size_t prefixMessages = 0;
++        std::vector<int> prefixTokens;
++        if (!extended) {
++            prefixMessages = readPrefixMessages(request, params, why);
++            if (prefixMessages > 0)
++                prefixTokens = tokenizeOpening(params.messages, prefixMessages);
++        }
+ 
+         size_t nInputItems = deltaPrompt.size();
+         std::unique_ptr<ChatItem[]> inputItemsPtr(new ChatItem[nInputItems]);
+@@ -195,16 +333,82 @@ public:
+         bool isStart = startPos == 0;
+         tokenizer->encode((char*)inputPrompt.content, promptTokens, &nPromptTokens, isStart, true);
+ 
+-        pos_t promptEndPos = startPos + nPromptTokens - 1;
++        // promptTokens[0] sits at position `basePos`: the NaiveCache end when extending, else 0 (whole prompt).
++        const pos_t basePos = startPos;
++
++        pos_t promptEndPos = basePos + nPromptTokens - 1;
+         if (promptEndPos > header->seqLen)
+             promptEndPos = header->seqLen;
+ 
++        // Paths 2 and 3: the opening must tokenize to exactly the first tokens of the full prompt. (Tokens can merge
++        // across the boundary; then a saved state would not match what this prompt really reads.)
++        NnUint prefixLen = 0;
++        uint64_t prefixHash = 0;
++        int slot = -1;
++        NnUint saveAt = 0; // position at which to save the state, 0 = don't save
++        double loadMs = 0.0;
++        if (prefixMessages > 0) {
++            if (prefixTokens.empty()) {
++                why = "the opening has no tokens";
++            } else if (prefixTokens.size() >= (size_t)nPromptTokens) {
++                why = "the opening is not shorter than the prompt";
++            } else if (prefixTokens.size() >= header->seqLen) {
++                why = "the opening is longer than --max-seq-len";
++            } else if (!std::equal(prefixTokens.begin(), prefixTokens.end(), promptTokens)) {
++                why = "the opening's tokens are not an exact prefix of the prompt's tokens";
++            } else {
++                prefixLen = (NnUint)prefixTokens.size();
++                prefixHash = hashTokens(prefixTokens.data(), prefixTokens.size());
++            }
++            if (prefixLen == 0)
++                printf("🧩 prefix-cache: ignoring fred_prefix_messages=%zu: %s\n", prefixMessages, why.c_str());
++        }
++
++        const auto readStart = std::chrono::steady_clock::now();
++        if (prefixLen > 0) {
++            slot = prefixSlots.find(prefixHash, prefixTokens);
++            if (slot >= 0) {
++                // Path 2: restore the saved state. It is valid ONLY at prefixLen (Qwen3.5's recurrent state is the
++                // running state after the last token), so evaluation must continue at exactly prefixLen.
++                const auto t0 = std::chrono::steady_clock::now();
++                const bool loaded = inference->loadState((NnUint)slot, prefixLen);
++                loadMs = msSince(t0);
++                if (loaded) {
++                    path = "slot-hit";
++                    startPos = prefixLen;
++                    prefixSlots.touch(slot);
++                } else {
++                    why = "loadState failed (a node lacks the slot, e.g. a restarted worker); reading from 0";
++                    printf("🧩 prefix-cache: slot %d: %s\n", slot, why.c_str());
++                    inference->dropState((NnUint)slot);
++                    prefixSlots.clear(slot);
++                    slot = -1;
++                }
++            } else {
++                why = "no saved slot holds this opening";
++            }
++            if (path != "slot-hit") {
++                // Path 3: read from position 0 and save the state when evaluation reaches prefixLen.
++                slot = prefixSlots.pickForSave();
++                if (prefixSlots.isUsed(slot)) {
++                    printf("🧩 prefix-cache: evicting slot %d (%u tokens), least recently used\n",
++                        slot, prefixSlots.length(slot));
++                    inference->dropState((NnUint)slot);
++                    prefixSlots.clear(slot);
++                }
++                path = "slot-miss+save";
++                saveAt = prefixLen;
++            }
++        }
++
+         pos_t maxPredPos = params.max_tokens > 0 ? (promptEndPos + params.max_tokens) : header->seqLen;
+         if (maxPredPos > header->seqLen)
+             maxPredPos = header->seqLen;
+ 
+         for (size_t j = 0; j < deltaPrompt.size(); j++) {
+-            naiveCache.push(NaiveCacheItem(promptEndPos, deltaPrompt[j]));
++            // After a slot hit only the opening is "cached" so far: those messages end at prefixLen.
++            const bool inOpening = path == "slot-hit" && j < prefixMessages;
++            naiveCache.push(NaiveCacheItem(inOpening ? prefixLen : promptEndPos, deltaPrompt[j]));
+         }
+ 
+         std::string buffer;
+@@ -217,12 +421,15 @@ public:
+             buffer += inputPrompt.publicPrompt;
+         }
+ 
+-        printf("(%d tokens)\033\n[0m🔸", promptEndPos - startPos);
++        printf("(%d tokens)\033\n[0m", promptEndPos - startPos);
+         fflush(stdout);
+ 
+         NnUint pos = startPos;
+-        int token;
+-        for (NnUint i = 0; ;) {
++        NnUint i = startPos - basePos; // index in promptTokens of the token at `pos`
++        int token = promptTokens[i];
++        bool saved = false;
++        double saveMs = 0.0;
++        for (;;) {
+             long remainingTokens = promptEndPos - pos;
+             if (remainingTokens <= 0)
+                 break;
+@@ -230,6 +437,9 @@ public:
+             NnUint batchSize = remainingTokens < args->nBatches
+                 ? remainingTokens
+                 : args->nBatches;
++            // End a batch exactly at the opening's boundary, so the state can be saved at prefixLen.
++            if (saveAt > pos && pos + batchSize > saveAt)
++                batchSize = saveAt - pos;
+ 
+             inference->setBatchSize(batchSize);
+             inference->setPosition(pos);
+@@ -241,7 +451,38 @@ public:
+             i += batchSize;
+             pos += batchSize;
+             token = promptTokens[i];
++
++            if (saveAt > 0 && pos == saveAt) {
++                const auto t0 = std::chrono::steady_clock::now();
++                saved = inference->saveState((NnUint)slot, saveAt);
++                saveMs = msSince(t0);
++                if (saved) {
++                    prefixSlots.set(slot, prefixHash, prefixTokens);
++                } else {
++                    why += "; saveState failed (not every node confirmed)";
++                    inference->dropState((NnUint)slot); // forget any half-saved copies
++                }
++            }
+         }
++        const double readMs = msSince(readStart);
++
++        // One line per request, so the logs show which path each request took and what it cost.
++        if (path == "slot-miss+save") {
++            printf("🧩 prefix-cache: path=%s slot=%d prefix=%u saved=%s save=%.0fms read=%.0fms prompt=%d tokens (%s)\n",
++                path.c_str(), slot, prefixLen, saved ? "yes" : "no", saveMs, readMs, nPromptTokens,
++                why.c_str());
++        } else if (path == "slot-hit") {
++            printf("🧩 prefix-cache: path=%s slot=%d prefix=%u load=%.0fms read=%.0fms prompt=%d tokens\n",
++                path.c_str(), slot, prefixLen, loadMs, readMs, nPromptTokens);
++        } else if (path == "extend") {
++            printf("🧩 prefix-cache: path=extend prefix=0 read=%.0fms prompt=%d new tokens at pos=%u\n",
++                readMs, nPromptTokens, basePos);
++        } else {
++            printf("🧩 prefix-cache: path=no-prefix prefix=0 read=%.0fms prompt=%d tokens (%s)\n",
++                readMs, nPromptTokens, why.c_str());
++        }
++        printf("🔸");
++        fflush(stdout);
+ 
+         inference->setBatchSize(1);
+         tokenizer->resetDecoder();
+diff --git a/src/nn/nn-state.cpp b/src/nn/nn-state.cpp
+new file mode 100644
+index 0000000..0c08dc5
+--- /dev/null
++++ b/src/nn/nn-state.cpp
+@@ -0,0 +1,122 @@
++#include "nn-state.hpp"
++#include <cstdio>
++#include <cstring>
++#include <string>
++
++// Positional buffers (one row per position): Qwen3.5 full-attention layers and llama-family layers.
++static bool isPositionalName(const char *name) {
++    return std::strcmp(name, "full_k_cache") == 0 || std::strcmp(name, "full_v_cache") == 0 ||
++        std::strcmp(name, "k") == 0 || std::strcmp(name, "v") == 0;
++}
++
++// Whole buffers: the Qwen3.5 linear-attention running state (linear_q_conv_state, ..., linear_recurrent_state).
++static bool isWholeStateName(const char *name) {
++    const std::string s(name);
++    const std::string prefix = "linear_";
++    const std::string suffix = "_state";
++    return s.size() > prefix.size() + suffix.size() &&
++        s.compare(0, prefix.size(), prefix) == 0 &&
++        s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
++}
++
++NnStateStore::NnStateStore(NnNodeConfig *nodeConfig, NnByte **buffers) {
++    nodeIndex = nodeConfig->nodeIndex;
++    for (NnUint i = 0; i < DLLAMA_STATE_SLOTS; i++) {
++        slots[i].isUsed = false;
++        slots[i].nPositions = 0;
++    }
++    for (NnUint i = 0; i < nodeConfig->nBuffers; i++) {
++        NnBufferConfig *config = &nodeConfig->buffers[i];
++        Part part;
++        part.memory = buffers[i];
++        part.nBytes = config->size.nBytes;
++        part.rowBytes = 0;
++        part.nRows = 0;
++        if (isPositionalName(config->name)) {
++            // A KV cache is size2D(seqLen, kvDim0): z == 1, y == positions. Anything else is not what we expect.
++            if (config->size.z != 1 || config->size.y == 0) {
++                printf("[state] node %u: buffer %s has an unexpected shape, state saving is off\n",
++                    nodeIndex, config->name);
++                parts.clear();
++                return;
++            }
++            part.nRows = config->size.y;
++            part.rowBytes = config->size.nBytes / config->size.y;
++            parts.push_back(part);
++        } else if (isWholeStateName(config->name)) {
++            parts.push_back(part);
++        }
++    }
++}
++
++bool NnStateStore::isSupported() {
++    return !parts.empty();
++}
++
++NnSize NnStateStore::bytesFor(NnUint nPositions) {
++    NnSize total = 0;
++    for (const Part &part : parts)
++        total += part.rowBytes > 0 ? part.rowBytes * nPositions : part.nBytes;
++    return total;
++}
++
++bool NnStateStore::save(NnUint slot, NnUint nPositions) {
++    if (slot >= DLLAMA_STATE_SLOTS || !isSupported())
++        return false;
++    for (const Part &part : parts) {
++        if (part.rowBytes > 0 && nPositions > part.nRows)
++            return false;
++    }
++    Timer timer;
++    Slot *s = &slots[slot];
++    // Free the old copy first so an overwrite never holds two copies at once.
++    std::vector<NnByte>().swap(s->data);
++    s->isUsed = false;
++    s->data.resize(bytesFor(nPositions));
++
++    NnByte *out = s->data.data();
++    for (const Part &part : parts) {
++        // Rows [0, nPositions) of a positional buffer sit at its start, one after another.
++        const NnSize n = part.rowBytes > 0 ? part.rowBytes * nPositions : part.nBytes;
++        std::memcpy(out, part.memory, n);
++        out += n;
++    }
++    s->isUsed = true;
++    s->nPositions = nPositions;
++    printf("[state] node %u: saved slot %u, %u positions, %zu kB in %u ms\n",
++        nodeIndex, slot, nPositions, s->data.size() / 1024, timer.elapsedMiliseconds());
++    fflush(stdout);
++    return true;
++}
++
++bool NnStateStore::load(NnUint slot, NnUint nPositions) {
++    if (slot >= DLLAMA_STATE_SLOTS || !isSupported())
++        return false;
++    Slot *s = &slots[slot];
++    if (!s->isUsed || s->nPositions != nPositions) {
++        printf("[state] node %u: no slot %u with %u positions (%s)\n",
++            nodeIndex, slot, nPositions, s->isUsed ? "different length" : "empty");
++        fflush(stdout);
++        return false;
++    }
++    Timer timer;
++    const NnByte *in = s->data.data();
++    for (const Part &part : parts) {
++        const NnSize n = part.rowBytes > 0 ? part.rowBytes * nPositions : part.nBytes;
++        std::memcpy(part.memory, in, n);
++        in += n;
++    }
++    printf("[state] node %u: loaded slot %u, %u positions, %zu kB in %u ms\n",
++        nodeIndex, slot, nPositions, s->data.size() / 1024, timer.elapsedMiliseconds());
++    fflush(stdout);
++    return true;
++}
++
++bool NnStateStore::drop(NnUint slot) {
++    if (slot >= DLLAMA_STATE_SLOTS)
++        return false;
++    std::vector<NnByte>().swap(slots[slot].data);
++    slots[slot].isUsed = false;
++    slots[slot].nPositions = 0;
++    return true;
++}
+diff --git a/src/nn/nn-state.hpp b/src/nn/nn-state.hpp
+new file mode 100644
+index 0000000..bc295c1
+--- /dev/null
++++ b/src/nn/nn-state.hpp
+@@ -0,0 +1,48 @@
++#ifndef NN_STATE_H
++#define NN_STATE_H
++
++#include "nn-core.hpp"
++#include <vector>
++
++// Number of in-memory conversation-state slots each node keeps.
++#define DLLAMA_STATE_SLOTS 4
++
++// Keeps copies of one node's conversation state (its slice of the KV cache plus, for Qwen3.5, the running
++// linear-attention state) in memory, so a long fixed opening prompt is read once and restored later in about a
++// second instead of being read again.
++//
++// Two kinds of buffers make up the state:
++// - positional buffers (KV caches): one row per position. Only rows [0, nPositions) are copied.
++// - whole buffers (Qwen3.5 linear_*_state): the running state after the last token. Copied whole. This is
++//   why a slot is only valid at the exact nPositions it was saved with.
++// Buffers are found by name, never by index, so the same code works for any graph that names them this way.
++class NnStateStore {
++private:
++    struct Part {
++        NnByte *memory;     // the node's live buffer
++        NnSize rowBytes;    // > 0: positional buffer (bytes per position); 0: copy the whole buffer
++        NnSize nBytes;      // size of the whole buffer
++        NnUint nRows;       // positional buffers: number of positions the buffer can hold
++    };
++    struct Slot {
++        bool isUsed;
++        NnUint nPositions;
++        std::vector<NnByte> data;
++    };
++    std::vector<Part> parts;
++    Slot slots[DLLAMA_STATE_SLOTS];
++    NnUint nodeIndex;
++
++    NnSize bytesFor(NnUint nPositions);
++public:
++    // `buffers` is the node's buffer memory, in the same order as `nodeConfig->buffers`.
++    NnStateStore(NnNodeConfig *nodeConfig, NnByte **buffers);
++    // True when this node found buffers it can save (false e.g. for a graph without known names).
++    bool isSupported();
++    bool save(NnUint slot, NnUint nPositions);
++    // False if the slot is empty or was saved with a different nPositions: the live state is then unchanged.
++    bool load(NnUint slot, NnUint nPositions);
++    bool drop(NnUint slot);
++};
++
++#endif
+diff --git a/src/state-test.cpp b/src/state-test.cpp
+new file mode 100644
+index 0000000..addccce
+--- /dev/null
++++ b/src/state-test.cpp
+@@ -0,0 +1,206 @@
++// state-test: checks that saved conversation state restores exactly, across the root and real workers.
++//
++// Run it as the root, with the usual dllama options (model, tokenizer, workers, --temperature 0):
++//   ./state-test inference --model ... --tokenizer ... --buffer-float-type q80 --max-seq-len 4096 \
++//       --temperature 0 --nthreads 1 --workers 127.0.0.1:9311 ...
++// Steps:
++//   1. read prompt A (~300 tokens), save slot 0 at the end of it, then greedily generate 40 tokens (reference);
++//   2. read an unrelated prompt B from position 0, which overwrites the live state;
++//   3. check that a load with the wrong length and a load of an empty slot are refused;
++//   4. load slot 0 and generate 40 tokens again: they must equal the reference;
++//   5. drop slot 0 and check a load is then refused.
++// With DLLAMA_STATE_TEST_LOAD_ONLY=1 it only tries to load slot 0 (for the check after a restart: must be refused).
++
++#include "app.hpp"
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <stdexcept>
++#include <string>
++#include <vector>
++
++static const char *PROMPT_A =
++    "You are a careful assistant for a desktop fiber extrusion device used in a university manufacturing course. "
++    "The device melts a plastic preform in a small heater block, pulls the softened material through a nozzle, "
++    "and winds the resulting fiber onto a spool driven by a stepper motor. A camera watches the fiber diameter "
++    "and a thermistor reports the heater temperature. Students run experiments that change the heater set point, "
++    "the spool speed and the fan duty cycle, then record how the diameter responds. Your job is to answer short "
++    "technical questions about these experiments. Always state which sensor a number comes from. Never suggest "
++    "turning on the heater or the motors unless a person is confirmed to be standing at the machine, because the "
++    "stock software has no over-temperature cutoff. When you are unsure, say so plainly and suggest a measurement "
++    "that would settle the question. Keep answers under five sentences. Use metric units. If a question asks for "
++    "a control change, describe the change and the expected effect on the diameter, then remind the person to "
++    "keep a hand near the twelve volt switch, which is the real emergency stop. Here is a summary of the last "
++    "experiment: the heater was held at two hundred degrees, the spool speed was stepped from ten to twenty "
++    "revolutions per minute in five equal steps, and the fan was off. The diameter fell from about six hundred "
++    "micrometers to about three hundred and fifty micrometers, with a lag of roughly eight seconds after each step. "
++    "Noise on the diameter reading was about ten micrometers. Question: what would you expect to happen to the "
++    "lag if the fan were turned on at full duty, and why? Answer:";
++
++static const char *PROMPT_B =
++    "Write a short poem about a lighthouse keeper who collects seashells on a quiet winter morning, "
++    "and the gulls that follow her along the cold grey beach while the tide goes out.";
++
++static std::vector<int> encode(Tokenizer *tokenizer, const char *text) {
++    std::vector<char> copy(text, text + std::strlen(text) + 1);
++    std::vector<int> tokens(std::strlen(text) + 3);
++    int nTokens = 0;
++    tokenizer->encode(copy.data(), tokens.data(), &nTokens, true, true);
++    tokens.resize(nTokens);
++    return tokens;
++}
++
++// Reads tokens [0, n-1) starting at position 0, in batches. The last token is left for generation, as dllama does.
++// Returns the number of positions now in the state (n - 1).
++static NnUint readPrompt(AppInferenceContext *context, const std::vector<int> &tokens) {
++    NnUint pos = 0;
++    const NnUint nPositions = tokens.size() - 1;
++    while (pos < nPositions) {
++        NnUint batchSize = nPositions - pos;
++        if (batchSize > context->args->nBatches)
++            batchSize = context->args->nBatches;
++        context->inference->setBatchSize(batchSize);
++        context->inference->setPosition(pos);
++        for (NnUint i = 0; i < batchSize; i++)
++            context->inference->setToken(i, tokens[pos + i]);
++        context->inference->forward();
++        pos += batchSize;
++    }
++    return nPositions;
++}
++
++// Greedy generation of nSteps tokens, feeding `token` at position `pos` first.
++static std::vector<int> generate(AppInferenceContext *context, int token, NnUint pos, NnUint nSteps) {
++    std::vector<int> out;
++    context->inference->setBatchSize(1);
++    for (NnUint i = 0; i < nSteps; i++) {
++        context->inference->setPosition(pos + i);
++        context->inference->setToken(0, token);
++        context->inference->forward();
++        token = context->sampler->sample(context->inference->outputPipe);
++        out.push_back(token);
++    }
++    return out;
++}
++
++static void printTokens(AppInferenceContext *context, const char *label, const std::vector<int> &tokens) {
++    context->tokenizer->resetDecoder();
++    std::string text;
++    for (int t : tokens) {
++        char *piece = context->tokenizer->decode(t);
++        if (piece != nullptr)
++            text += piece;
++    }
++    printf("%s: %s\n  ids:", label, text.c_str());
++    for (int t : tokens)
++        printf(" %d", t);
++    printf("\n");
++}
++
++// A reference of the same token over and over (e.g. end-of-text) would make "identical" meaningless.
++static NnUint countDistinct(const std::vector<int> &tokens) {
++    std::vector<int> seen;
++    for (int t : tokens) {
++        bool isNew = true;
++        for (int s : seen)
++            if (s == t) isNew = false;
++        if (isNew)
++            seen.push_back(t);
++    }
++    return seen.size();
++}
++
++static int failures = 0;
++
++static void check(bool condition, const char *what) {
++    printf("%s %s\n", condition ? "[ok]  " : "[FAIL]", what);
++    fflush(stdout);
++    if (!condition)
++        failures++;
++}
++
++static void stateTest(AppInferenceContext *context) {
++    if (context->args->temperature != 0.0f)
++        throw std::runtime_error("state-test needs --temperature 0 (greedy), or the two runs can't be compared");
++    const NnUint nSteps = 40;
++    const NnUint slot = 0;
++
++    std::vector<int> tokensA = encode(context->tokenizer, PROMPT_A);
++    std::vector<int> tokensB = encode(context->tokenizer, PROMPT_B);
++    const NnUint nPosA = tokensA.size() - 1;
++    printf("Prompt A: %zu tokens, prompt B: %zu tokens\n", tokensA.size(), tokensB.size());
++
++    const char *loadOnly = std::getenv("DLLAMA_STATE_TEST_LOAD_ONLY");
++    if (loadOnly != nullptr && std::strcmp(loadOnly, "1") == 0) {
++        check(!context->inference->loadState(slot, nPosA), "after a restart, loading slot 0 is refused");
++        printf("STATE-TEST %s (load-only)\n", failures == 0 ? "PASS" : "FAIL");
++        return;
++    }
++
++    Timer timer;
++    readPrompt(context, tokensA);
++    const NnUint readAMs = timer.elapsedMiliseconds();
++    printf("Read prompt A (%u positions) in %u ms\n", nPosA, readAMs);
++
++    check(context->inference->saveState(slot, nPosA), "save slot 0 at the end of prompt A");
++
++    std::vector<int> reference = generate(context, tokensA[nPosA], nPosA, nSteps);
++    printTokens(context, "Reference after A", reference);
++    check(countDistinct(reference) >= 10, "reference has at least 10 different tokens (real text, not a repeat)");
++
++    // Unrelated prompt from position 0: overwrites the KV rows and the linear-attention state.
++    const NnUint nPosB = readPrompt(context, tokensB);
++    std::vector<int> afterB = generate(context, tokensB[nPosB], nPosB, 8);
++    printTokens(context, "After B (state now differs)", afterB);
++
++    check(!context->inference->loadState(slot, nPosA + 1), "load with the wrong nPositions is refused");
++    check(!context->inference->loadState(slot + 1, nPosA), "load of an empty slot is refused");
++
++    timer.reset();
++    const bool loaded = context->inference->loadState(slot, nPosA);
++    const NnUint loadMs = timer.elapsedMiliseconds();
++    check(loaded, "load slot 0 with the right nPositions");
++    printf("Load took %u ms vs %u ms to read prompt A\n", loadMs, readAMs);
++
++    std::vector<int> restored = generate(context, tokensA[nPosA], nPosA, nSteps);
++    printTokens(context, "Restored after load", restored);
++    NnUint nSame = 0;
++    for (NnUint i = 0; i < nSteps; i++) {
++        if (restored[i] == reference[i])
++            nSame++;
++        else
++            break;
++    }
++    printf("Identical tokens: %u/%u\n", nSame, nSteps);
++    check(nSame == nSteps, "40 tokens after restore equal the 40 tokens straight after prompt A");
++
++    context->inference->dropState(slot);
++    check(!context->inference->loadState(slot, nPosA), "load after drop is refused");
++
++    if (failures == 0)
++        printf("STATE-TEST PASS: %u/%u tokens identical after restore (load %u ms vs read %u ms); "
++            "wrong-length, empty and dropped slots refused\n", nSame, nSteps, loadMs, readAMs);
++    else
++        printf("STATE-TEST FAIL: %d check(s) failed\n", failures);
++}
++
++int main(int argc, char **argv) {
++    initQuants();
++    initSockets();
++    int code = EXIT_SUCCESS;
++    try {
++        AppCliArgs args = AppCliArgs::parse(argc, argv, true);
++        if (args.help || args.mode == nullptr || std::strcmp(args.mode, "inference") != 0) {
++            printf("Usage: state-test inference --model <m> --tokenizer <t> --temperature 0 [--workers ...]\n");
++            return EXIT_FAILURE;
++        }
++        runInferenceApp(&args, &stateTest);
++        if (failures > 0)
++            code = EXIT_FAILURE;
++    } catch (const std::exception &e) {
++        printf("Error: %s\n", e.what());
++        code = EXIT_FAILURE;
++    }
++    cleanupSockets();
++    return code;
++}
+diff --git a/tests/prefix-cache-client.py b/tests/prefix-cache-client.py
+new file mode 100755
+index 0000000..741571a
+--- /dev/null
++++ b/tests/prefix-cache-client.py
+@@ -0,0 +1,47 @@
++#!/usr/bin/env python3
++"""Send one chat request to dllama-api for tests/prefix-cache-test.sh and print the answer text.
++
++Usage: prefix-cache-client.py <port> <case> [prefix_messages]
++  case: q1, q2 (the shared opening P + a question) or other (an unrelated conversation).
++  prefix_messages: value for "fred_prefix_messages"; omit to leave the field out.
++"""
++import json
++import sys
++import urllib.request
++
++# The shared opening P: long enough (a few hundred tokens) that reading it is clearly slower than restoring it.
++OPENING = (
++    "You are the FrED Copilot, a careful assistant for a desktop fiber extrusion device (FrED). "
++    "FrED melts plastic in a heated nozzle, pulls the fiber with a spool motor, cools it with a fan, "
++    "and measures its diameter with a camera. Answer briefly and plainly. "
++) + " ".join(
++    "Rule %d: before suggesting any action on the heater, the spool motor or the fan, remind the operator "
++    "that a person must be at the machine and that the 12 V switch is the emergency stop." % i
++    for i in range(1, 13)
++)
++
++QUESTIONS = {
++    "q1": "What is the capital of France? Answer in one short sentence.",
++    "q2": "Name the three primary colours of light. Answer in one short sentence.",
++}
++
++
++def main():
++    port, case = int(sys.argv[1]), sys.argv[2]
++    if case in QUESTIONS:
++        messages = [{"role": "system", "content": OPENING}, {"role": "user", "content": QUESTIONS[case]}]
++    else:
++        messages = [{"role": "system", "content": "You are a terse assistant."},
++                    {"role": "user", "content": "Say hello in five words."}]
++    body = {"model": "dllama", "messages": messages, "temperature": 0, "max_tokens": 24, "stream": False}
++    if len(sys.argv) > 3:
++        body["fred_prefix_messages"] = int(sys.argv[3])
++    req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
++                                 data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
++    with urllib.request.urlopen(req, timeout=1800) as resp:
++        reply = json.load(resp)
++    print(reply["choices"][0]["message"]["content"])
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/prefix-cache-test.sh b/tests/prefix-cache-test.sh
+new file mode 100755
+index 0000000..2b707a7
+--- /dev/null
++++ b/tests/prefix-cache-test.sh
+@@ -0,0 +1,139 @@
++#!/usr/bin/env bash
++# Prefix-cache test for dllama-api ("fred_prefix_messages"), all on localhost: 3 workers + dllama-api = 4 nodes.
++#
++# Sends:
++#   1. opening P + question Q1, fred_prefix_messages=1  -> expect "slot-miss+save"
++#   2. an unrelated conversation, no field               -> "no-prefix" (this throws away NaiveCache's conversation)
++#   3. P + Q1 again, fred_prefix_messages=1              -> expect "slot-hit", the same answer as 1, much less read time
++#   4. P + Q2, fred_prefix_messages=1                    -> expect "slot-hit"
++#   5. P + Q2, no field                                  -> read from position 0; the answer must equal 4's
++#                                                           (proves the restored state is right for a new question)
++# If the build has no working saveState (request 1 logs saved=no), 3 and 4 must instead be misses whose log line
++# says why, and the answers must still match.
++#
++# Usage: tests/prefix-cache-test.sh            (run from anywhere; builds nothing)
++# Env:   BIN_DIR (folder with dllama and dllama-api; default the source folder), MODEL, TOKENIZER, LOG_DIR, WORKER_PORTS ("9311 9312 9313"), API_PORT (9390), PORT_WAIT_S (600)
++set -u
++
++SRC="$(cd "$(dirname "$0")/.." && pwd)"
++BIN_DIR="${BIN_DIR:-$SRC}"
++MODEL="${MODEL:-/mnt/models/fred-llm/q4b/dllama_model_qwen35_4b_q40.m}"
++TOKENIZER="${TOKENIZER:-/mnt/models/fred-llm/out/dllama_tokenizer_qwen35_4b.t}"
++WORKER_PORTS=(${WORKER_PORTS:-9311 9312 9313})
++API_PORT="${API_PORT:-9390}"
++PORT_WAIT_S="${PORT_WAIT_S:-600}"
++LOG_DIR="${LOG_DIR:-/mnt/models/fred-llm/work/kvsave/logs/prefix-test-$(date +%Y%m%d-%H%M%S)}"
++CLIENT="$SRC/tests/prefix-cache-client.py"
++mkdir -p "$LOG_DIR/bin"
++API_LOG="$LOG_DIR/api.log"
++
++PIDS=()
++cleanup() {
++    for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
++    sleep 1
++    for p in "${PIDS[@]}"; do kill -9 "$p" 2>/dev/null; done
++    wait 2>/dev/null
++}
++trap cleanup EXIT
++
++FAILS=0
++RESULTS=()
++check() { # check <name> <0|1 passed> <detail>
++    if [ "$2" = 1 ]; then RESULTS+=("PASS  $1: $3"); else RESULTS+=("FAIL  $1: $3"); FAILS=$((FAILS + 1)); fi
++}
++
++listening() { ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":$1\$"; }
++
++# Wait for the ports to be free (another test may be using them). Never connect to a worker port to probe it:
++# a worker treats the first connection as its root.
++for port in "${WORKER_PORTS[@]}" "$API_PORT"; do
++    waited=0
++    while listening "$port"; do
++        if [ "$waited" -ge "$PORT_WAIT_S" ]; then echo "FAIL: port $port still busy after ${PORT_WAIT_S}s"; exit 2; fi
++        sleep 5; waited=$((waited + 5))
++    done
++done
++
++# Run a private copy of the binaries, so a rebuild in the source folder during the test can't change them.
++cp "$BIN_DIR/dllama" "$BIN_DIR/dllama-api" "$LOG_DIR/bin/" || { echo "FAIL: build dllama and dllama-api first"; exit 2; }
++export DLLAMA_EMBEDDING_ON_DISK=1
++
++WORKER_ADDRS=()
++for i in "${!WORKER_PORTS[@]}"; do
++    port="${WORKER_PORTS[$i]}"
++    nice -n 19 "$LOG_DIR/bin/dllama" worker --port "$port" --nthreads 1 > "$LOG_DIR/worker$((i + 1)).log" 2>&1 &
++    PIDS+=($!)
++    WORKER_ADDRS+=("127.0.0.1:$port")
++done
++for port in "${WORKER_PORTS[@]}"; do
++    for _ in $(seq 1 120); do listening "$port" && break; sleep 0.5; done
++    listening "$port" || { echo "FAIL: worker on port $port did not start (see $LOG_DIR)"; exit 2; }
++done
++
++nice -n 19 "$LOG_DIR/bin/dllama-api" --port "$API_PORT" --host 127.0.0.1 \
++    --model "$MODEL" --tokenizer "$TOKENIZER" --buffer-float-type q80 --max-seq-len 4096 \
++    --nthreads 1 --temperature 0 --chat-template chatml_nothink \
++    --workers "${WORKER_ADDRS[@]}" > "$API_LOG" 2>&1 &
++API_PID=$!
++PIDS+=($API_PID)
++
++# Wait for the API itself to answer (loading the model on 4 nodes takes a while).
++for _ in $(seq 1 600); do
++    curl -sf "http://127.0.0.1:$API_PORT/v1/models" > /dev/null 2>&1 && break
++    kill -0 "$API_PID" 2>/dev/null || { echo "FAIL: dllama-api exited (see $API_LOG)"; exit 2; }
++    sleep 1
++done
++curl -sf "http://127.0.0.1:$API_PORT/v1/models" > /dev/null 2>&1 || { echo "FAIL: dllama-api not ready"; exit 2; }
++
++# ask <n> <case> [prefix_messages]: sends a request, stores the answer in $LOG_DIR/answer<n>.txt and the request's
++# prefix-cache log line in $LOG_DIR/line<n>.txt.
++ask() {
++    local n="$1"; shift
++    local before
++    before=$(wc -l < "$API_LOG")
++    if ! python3 -I "$CLIENT" "$API_PORT" "$@" > "$LOG_DIR/answer$n.txt" 2> "$LOG_DIR/client$n.err"; then
++        echo "request $n failed: $(tail -1 "$LOG_DIR/client$n.err")"
++    fi
++    tail -n +"$((before + 1))" "$API_LOG" | grep -a "prefix-cache: path=" | tail -1 > "$LOG_DIR/line$n.txt"
++    echo "request $n: $(cat "$LOG_DIR/line$n.txt")"
++    echo "           answer: $(tr '\n' ' ' < "$LOG_DIR/answer$n.txt")"
++}
++field() { grep -ao "$2=[^ ]*" "$LOG_DIR/line$1.txt" | head -1 | cut -d= -f2; }       # field <n> <key>
++read_ms() { field "$1" read | tr -d 'ms'; }
++
++ask 1 q1 1
++ask 2 other
++ask 3 q1 1
++ask 4 q2 1
++ask 5 q2
++
++[ "$(field 1 path)" = "slot-miss+save" ]; check "1 P+Q1 is a miss that saves" $((! $?)) "$(field 1 path) saved=$(field 1 saved)"
++[ "$(field 2 path)" = "no-prefix" ]; check "2 other conversation, no field" $((! $?)) "$(field 2 path)"
++[ -s "$LOG_DIR/answer1.txt" ] && cmp -s "$LOG_DIR/answer1.txt" "$LOG_DIR/answer3.txt"
++check "3 same answer as 1" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer3.txt")"
++[ -s "$LOG_DIR/answer4.txt" ] && cmp -s "$LOG_DIR/answer4.txt" "$LOG_DIR/answer5.txt"
++check "5 P+Q2 from position 0 matches 4" $((! $?)) "$(tr '\n' ' ' < "$LOG_DIR/answer5.txt")"
++
++if [ "$(field 1 saved)" = "yes" ]; then
++    MODE="state saving built in"
++    [ "$(field 3 path)" = "slot-hit" ]; check "3 P+Q1 again is a slot hit" $((! $?)) "$(field 3 path)"
++    [ "$(field 4 path)" = "slot-hit" ]; check "4 P+Q2 is a slot hit" $((! $?)) "$(field 4 path)"
++    r1=$(read_ms 1); r3=$(read_ms 3)
++    [ -n "$r1" ] && [ -n "$r3" ] && [ "$((r3 * 2))" -lt "$r1" ]
++    check "3 reads the prompt much faster than 1" $((! $?)) "${r3} ms vs ${r1} ms"
++else
++    MODE="no state saving yet (stubs): hits become misses"
++    [ "$(field 3 path)" = "slot-miss+save" ] && grep -aq "no saved slot holds this opening" "$LOG_DIR/line3.txt"
++    check "3 is a miss and says why" $((! $?)) "$(grep -ao '(.*)' "$LOG_DIR/line3.txt")"
++    [ "$(field 4 path)" = "slot-miss+save" ]; check "4 is a miss" $((! $?)) "$(field 4 path)"
++fi
++
++echo
++echo "Mode: $MODE. Logs: $LOG_DIR"
++for r in "${RESULTS[@]}"; do echo "$r"; done
++if [ "$FAILS" -eq 0 ]; then
++    echo "prefix-cache-test: PASS (${#RESULTS[@]} checks, $MODE)"
++else
++    echo "prefix-cache-test: FAIL ($FAILS of ${#RESULTS[@]} checks failed, $MODE)"
++fi
++exit "$FAILS"

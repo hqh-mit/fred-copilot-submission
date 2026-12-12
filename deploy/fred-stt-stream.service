@@ -1,0 +1,55 @@
+# fred-stt-stream: speech to text while the person speaks, for voice mode on host-pi (Vosk small en-us, restricted to
+# the command words, behind fleet/voice/stt_stream_server.py). Not installed by deploy_fleet.sh yet: the steps are in
+# docs/design-memos/voice-mode/STREAMING-STT.md.
+#
+# Runs as the system user "fred-voice" (no login, no home, no sudo) and listens on 127.0.0.1:8094 only: the hub
+# (fleet/hub/voice_stream.py) is its only client. Vosk is not installed system-wide: its files are unpacked in
+# /opt/fred-voice/vosk-site (root-owned) and used with the voice service's Python; the model is in
+# /opt/fred-voice/vosk-model-small-en-us-0.15. Measured on host-pi (4 Dec 2026): 6.5-7.3 % of one core while someone
+# talks. If Vosk or the model is missing the program exits with code 3 and is not restarted; the hub then uses whisper
+# only, as before. Stop never depends on this service.
+
+[Unit]
+Description=FrED voice: speech to text while speaking (Vosk on 127.0.0.1:8094)
+Documentation=file:///opt/fred-fleet/fleet/voice/stt_stream_server.py
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=fred-voice
+Group=fred-voice
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/fred-voice/vosk-site
+WorkingDirectory=/opt/fred-fleet
+ExecStart=/opt/fred-voice/piper-env/bin/python3 -m fleet.voice.stt_stream_server \
+          --model /opt/fred-voice/vosk-model-small-en-us-0.15 --host 127.0.0.1 --port 8094
+Restart=on-failure
+RestartPreventExitStatus=3
+RestartSec=3
+TimeoutStopSec=10
+Nice=2
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

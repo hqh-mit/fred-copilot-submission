@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+fred-venv/
+
+# Simulator and run outputs (keep real run data in a dedicated, reviewed folder)
+sim/runs/
+sim/dataset/
+runs/
+dataset/
+
+# Secrets and machine-local config: never commit these
+.env
+*.key
+*_authkey
+*.pem
+roles.toml
+secrets/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Personal Claude skills linked from ~/projects/Jarvis (not shared)
+.claude/skills/
+.claude/settings.local.json
+
+# learning log: pause switch and machine output (tools/learnings)
+/PAUSED
+/.state/

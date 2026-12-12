@@ -1,0 +1,55 @@
+diff --git a/src/app.cpp b/src/app.cpp
+index 68f63a2..fdcc76f 100644
+--- a/src/app.cpp
++++ b/src/app.cpp
+@@ -30,6 +30,7 @@ static ChatTemplateType parseChatTemplateType(char *val) {
+     if (std::strcmp(val, "deepSeek3") == 0) return TEMPLATE_DEEP_SEEK3;
+     if (std::strcmp(val, "chatml") == 0) return TEMPLATE_CHATML;
+     if (std::strcmp(val, "chatml_thinking") == 0) return TEMPLATE_CHATML_THINKING;
++    if (std::strcmp(val, "chatml_no_think") == 0) return TEMPLATE_CHATML_NO_THINK;
+     throw std::runtime_error("Invalid chat template type: " + std::string(val));
+ }
+ 
+diff --git a/src/tokenizer.cpp b/src/tokenizer.cpp
+index 8b683bb..add8e20 100644
+--- a/src/tokenizer.cpp
++++ b/src/tokenizer.cpp
+@@ -572,6 +572,7 @@ static const char *chatTemplateTypeToString(const ChatTemplateType type) {
+     if (type == TEMPLATE_DEEP_SEEK3) return "deepSeek3";
+     if (type == TEMPLATE_CHATML) return "chatml";
+     if (type == TEMPLATE_CHATML_THINKING) return "chatml_thinking";
++    if (type == TEMPLATE_CHATML_NO_THINK) return "chatml_no_think";
+     return "unknown";
+ }
+ 
+@@ -644,7 +645,7 @@ GeneratedChat ChatTemplateGenerator::generate(unsigned int nItems, ChatItem* ite
+             buffer += "<｜Assistant｜><think>\n";
+             publicPromptSize = 8; 
+         }
+-    } else if (type == TEMPLATE_CHATML || type == TEMPLATE_CHATML_THINKING) {
++    } else if (type == TEMPLATE_CHATML || type == TEMPLATE_CHATML_THINKING || type == TEMPLATE_CHATML_NO_THINK) {
+         for (unsigned int i = 0; i < nItems; i++) {
+             if (items[i].role == "system") {
+                 buffer += "<|im_start|>system\n" + items[i].message + "<|im_end|>\n";
+@@ -661,6 +662,9 @@ GeneratedChat ChatTemplateGenerator::generate(unsigned int nItems, ChatItem* ite
+             if (type == TEMPLATE_CHATML_THINKING) {
+                 buffer += "<think>\n";
+                 publicPromptSize = 8;
++            } else if (type == TEMPLATE_CHATML_NO_THINK) {
++                // Qwen3.5 chat template with enable_thinking=false: pre-fill an empty think block (not sent to the client).
++                buffer += "<think>\n\n</think>\n\n";
+             }
+         }
+     }
+diff --git a/src/tokenizer.hpp b/src/tokenizer.hpp
+index 85d848b..15a3eec 100644
+--- a/src/tokenizer.hpp
++++ b/src/tokenizer.hpp
+@@ -109,6 +109,7 @@ enum ChatTemplateType {
+     TEMPLATE_DEEP_SEEK3 = 3,
+     TEMPLATE_CHATML = 4,
+     TEMPLATE_CHATML_THINKING = 5,
++    TEMPLATE_CHATML_NO_THINK = 6,
+ };
+ 
+ struct ChatItem {

@@ -1,0 +1,29 @@
+# fred-doctor: camera, mic and speaker for Doctor mode on host-pi (see fleet/README.md, "Doctor mode").
+#
+# A systemd USER service of host-user (the desktop login), not a system service: the USB mic and speaker are reached
+# through that login's PipeWire, which no other user can open. Install (as host-user, after `deploy_fleet.sh hub`
+# has put the code in /opt/fred-fleet):
+#   install -D -m 644 /opt/fred-fleet/deploy/fred-doctor.service ~/.config/systemd/user/fred-doctor.service
+#   systemctl --user daemon-reload && systemctl --user enable --now fred-doctor
+# It listens on 127.0.0.1:8093 only; the hub (fred-hub) is its only caller. The camera and mic are closed unless a
+# doctor session is open. It never touches a FrED (no GPIO, no MQTT). Capture files: ~/.local/share/fred-doctor
+# (5 GB cap, nothing deleted automatically; deleted items wait 7 days in trash/).
+
+[Unit]
+Description=FrED Doctor mode media service (webcam, mic, speaker)
+Documentation=file:///opt/fred-fleet/fleet/README.md
+After=pipewire.service wireplumber.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/fred-fleet
+ExecStart=/usr/bin/python3 -m fleet.doctor.media
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+MemoryMax=300M
+
+[Install]
+WantedBy=default.target

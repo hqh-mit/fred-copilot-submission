@@ -1,0 +1,9 @@
+# Units a finding's value may end with (after its number). Plain words only.
+units = ["tokens/s", "words/s", "GB/s", "MB/s", "GB", "MB", "KB", "bytes", "°C", "V", "W", "A", "GHz", "MHz",
+         "GFLOPS", "frames", "s", "ms", "min", "h", "days", "mm", "m", "px", "rpm", "RPM", "dB",
+         "bugs", "runs", "files", "clips", "lines", "phrases", "questions", "machines", "Pis", "threads", "cores",
+         "tokens", "words", "findings", "faults", "agents", "builders", "tests", "steps", "pairs", "rounds",
+         "sessions", "models", "points", "modes", "missed", "caught", "right", "wrong", "lost", "free", "busy",
+         "idle", "slower", "faster", "kept"]
+# Short forms that are not plain words. Matched case-insensitively as whole tokens.
+banned = ["tok/s", "t/s", "w/", "w/o", "c@", "approx.", "b/c", "esp.", "e.g.", "i.e.", "etc."]

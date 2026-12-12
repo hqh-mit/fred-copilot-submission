@@ -1,0 +1,19 @@
+/* "What the model can do" list on the Advisor tab (model-tools.js). Self-contained: own sizes, only the shared colour variables. */
+.mt { margin: 0.5rem 0 0; }
+.mt > summary { min-height: 44px; display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: var(--mut);
+  font: 600 0.75rem var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.mt > summary::before { content: "▸"; }
+.mt[open] > summary::before { content: "▾"; }
+.mt-n { color: var(--dim); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.mt-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem 1.25rem; padding: 0.25rem 0 0.5rem; }
+.mt-grp > h3 { margin: 0 0 0.375rem; color: var(--lbl); font: 600 0.6875rem var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.mt-grp > p { margin: 0 0 0.375rem; color: var(--dim); font: 400 0.75rem var(--sans); }
+.mt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.mt-list li { color: var(--txt); font: 400 0.8125rem/1.35 var(--sans); }
+.mt-list li > * + * { margin-left: 0.5rem; }
+.mt-list code { color: var(--now); font: 600 0.75rem var(--mono); }
+.mt-who { color: var(--amb); font: 600 0.625rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.mt-range { color: var(--dim); font: 400 0.75rem var(--mono); }
+.mt-no li::before { content: "✕"; color: var(--red); margin-right: 0.375rem; }
+.mt-wide { grid-column: 1 / -1; margin: 0; color: var(--dim); font: 400 0.75rem var(--sans); }
+.t3-stage.is-docked .mt { display: none; }   /* the pinned box stays small once a question is under way */

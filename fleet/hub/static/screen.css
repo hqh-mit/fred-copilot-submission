@@ -1,0 +1,17 @@
+/* The touchscreen's layout on a laptop: /kiosk in a frame of host-pi's 800x480, enlarged where the window allows. */
+.scr-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 800px;
+  margin: .75rem auto; }
+.scr-head .hb { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.scr-note { color: var(--mut); font-size: .875rem; }
+.scr-box { width: 800px; height: 480px; margin: 0 auto 1rem; outline: 1px solid rgba(var(--line-rgb), .35); }
+.scr-box iframe { width: 800px; height: 480px; border: 0; display: block; transform-origin: 0 0; }
+@media (min-width: 1240px) and (min-height: 830px) {
+  .scr-head, .scr-box { width: 1200px; }
+  .scr-box { height: 720px; }
+  .scr-box iframe { transform: scale(1.5); }
+}
+@media (min-width: 1640px) and (min-height: 1070px) {
+  .scr-head, .scr-box { width: 1600px; }
+  .scr-box { height: 960px; }
+  .scr-box iframe { transform: scale(2); }
+}

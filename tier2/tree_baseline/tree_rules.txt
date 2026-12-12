@@ -1,0 +1,46 @@
+|--- d_ratio <= 1.050
+|   |--- d_ratio <= 0.950
+|   |   |--- t1_minus_set <= 0.575
+|   |   |   |--- hand_ratio <= 0.965
+|   |   |   |   |--- class: spool_down
+|   |   |   |--- hand_ratio >  0.965
+|   |   |   |   |--- class: hold_call
+|   |   |--- t1_minus_set >  0.575
+|   |   |   |--- set_minus_recipe <= -6.700
+|   |   |   |   |--- class: heater_up
+|   |   |   |--- set_minus_recipe >  -6.700
+|   |   |   |   |--- class: hold_call
+|   |--- d_ratio >  0.950
+|   |   |--- t1_minus_set <= -1.618
+|   |   |   |--- duty <= 18.073
+|   |   |   |   |--- class: hold_call
+|   |   |   |--- duty >  18.073
+|   |   |   |   |--- class: stop
+|   |   |--- t1_minus_set >  -1.618
+|   |   |   |--- set_minus_recipe <= -4.000
+|   |   |   |   |--- class: heater_up
+|   |   |   |--- set_minus_recipe >  -4.000
+|   |   |   |   |--- class: hold_call
+|--- d_ratio >  1.050
+|   |--- hand_ratio <= 1.032
+|   |   |--- d_ratio <= 1.088
+|   |   |   |--- hand_ratio <= 1.002
+|   |   |   |   |--- class: hold_call
+|   |   |   |--- hand_ratio >  1.002
+|   |   |   |   |--- class: spool_up
+|   |   |--- d_ratio >  1.088
+|   |   |   |--- fan_pct <= 5.000
+|   |   |   |   |--- class: hold_call
+|   |   |   |--- fan_pct >  5.000
+|   |   |   |   |--- class: hold_call
+|   |--- hand_ratio >  1.032
+|   |   |--- spool_set <= 48.500
+|   |   |   |--- d_ratio <= 1.248
+|   |   |   |   |--- class: spool_up
+|   |   |   |--- d_ratio >  1.248
+|   |   |   |   |--- class: hold_call
+|   |   |--- spool_set >  48.500
+|   |   |   |--- feed_rpm <= 0.085
+|   |   |   |   |--- class: hold_call
+|   |   |   |--- feed_rpm >  0.085
+|   |   |   |   |--- class: feed_down

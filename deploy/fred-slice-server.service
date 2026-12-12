@@ -1,0 +1,21 @@
+# On host-pi, as /etc/systemd/system/fred-slice-server.service: sends part of the 27B model to a FrED Pi while that
+# Pi loads it. Listens on the wired switch only. Undo: `sudo systemctl disable --now fred-slice-server`, delete this
+# file, /opt/fred-llm/slices and the copies in /home/hung-user/fred-slice-copy.
+[Unit]
+Description=FrED: send part of the 27B model to a Pi while it loads
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=hung-user
+ExecStart=/usr/bin/python3 -u -I /opt/fred-llm/slices/fred_slice_server.py --dir /home/hung-user/fred-slice-copy --host 10.0.0.5 --port 9995
+Restart=always
+RestartSec=10
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

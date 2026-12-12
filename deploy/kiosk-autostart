@@ -1,0 +1,6 @@
+# Line added once to ~host-pi/.config/labwc/autostart by deploy/deploy_fleet.sh (the line that
+# ends in "# fred-kiosk"; other lines in that file are left alone). It waits up to two minutes for
+# the hub's kiosk page, then opens it full screen on the touchscreen.
+# --password-store=basic stops Chromium asking to unlock a keyring after autologin.
+# --autoplay-policy lets the speaker announce a trip even before anyone has touched the screen.
+sh -c 'for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done; exec chromium --kiosk --noerrdialogs --disable-infobars --incognito --password-store=basic --autoplay-policy=no-user-gesture-required http://127.0.0.1:8081/' &  # fred-kiosk

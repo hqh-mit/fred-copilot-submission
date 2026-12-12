@@ -1,0 +1,147 @@
+/* Learnings tab (learnings-tab.js): six columns of findings, number first. Design: docs/design-memos/learning-log/
+   SYNTHESIS.md section 10 and the approved mockup.html (v2). Built on the tokens of base.css, fred.css and app.css;
+   colour only for state; no inline styles (bar lengths come through util.js pctw). Every class here starts with ll-. */
+
+.ll { --ll-bar: #5f9aa2; --ll-hi: #57c7c0; }
+
+/* Header line: "N of M report picks kept · N findings · N open · synced N ago", then one-word chips */
+.ll-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; margin-bottom: 0.625rem;
+  font: 500 0.9375rem/1.35 var(--sans); color: var(--mut); }
+.ll-head b { color: var(--txt); font-weight: 650; }
+.ll-head .word, .ll-head .stalechip { flex-shrink: 0; }
+
+/* Filters, tag buttons and search: one wrapping row */
+.ll-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-bottom: 0.875rem; }
+.ll-fset { display: contents; }
+.ll .hb .n { font: 600 0.75rem/1 var(--mono); color: var(--mut); }
+.ll .hb.on, .ll .hb.ll-tag.on { background: rgba(var(--line-rgb), .14); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .7); color: #f4fbfc; }
+.ll .hb.on .n { color: var(--txt); }
+.ll .hb.ll-tag { background: transparent; box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .16); color: var(--mut); }
+.ll .hb.ll-tag:hover { box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .5); color: var(--txt); }
+.ll .hb[aria-disabled="true"] { opacity: .5; cursor: progress; }
+.ll-sep { width: 1px; height: 1.5rem; margin: 0 0.25rem; background: var(--line2); }
+.ll-search { flex: 1 1 13rem; min-width: 10rem; max-width: 22rem; height: 2rem; padding: 0 0.625rem; border: 1px solid var(--line2);
+  border-radius: 0; background: var(--panel); color: var(--txt); font: 0.875rem/1.2 var(--sans); }
+.ll-search::placeholder { color: var(--dim); }
+.ll-search:focus { outline: 2px solid var(--now); outline-offset: -1px; border-color: var(--now); }
+.ll-groups { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.875rem; }
+@media (min-width: 900px) { .ll-groups { display: none; } }
+
+/* The board: six columns from 1320 px, three in two rows from 900 px, one below (with the group buttons) */
+.ll-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.875rem; align-items: start; }
+@media (max-width: 1319px) { .ll-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .ll-board { grid-template-columns: minmax(0, 1fr); } }
+.ll-wide { grid-column: 1 / -1; }
+.ll-col { padding: 0.75rem 0.75rem 0.8125rem; }
+.ll-gh { margin-bottom: 0.4375rem; }
+.ll-gh .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ll-gcount { margin-top: 0.3125rem; font: 0.8125rem/1.3 var(--sans); color: var(--dim); }
+.ll-more { margin-top: 0.5rem; }
+
+/* A card, number first: lamp · number with unit · where (right); then the title · ↺N */
+.ll-card { display: block; width: 100%; padding: 0.4375rem 0.25rem 0.5rem; border: 0; border-top: 1px solid var(--line);
+  background: transparent; color: var(--txt); text-align: left; cursor: pointer; font: 0.875rem/1.35 var(--sans); }
+.ll-card:hover { background: rgba(var(--line-rgb), .06); }
+.ll-card.sel { background: rgba(var(--line-rgb), .12); box-shadow: inset 2px 0 0 var(--lbl); }
+.ll-card:focus-visible { outline: 2px solid var(--now); outline-offset: -2px; }
+.ll-l1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4375rem; }
+.ll-v { font: 600 0.9375rem/1.25 var(--mono); color: var(--txt); white-space: nowrap; }
+.ll-v.ll-word { font: 650 0.9375rem/1.25 var(--sans); color: var(--mut); }
+.ll-w { margin-left: auto; font: 0.75rem/1.25 var(--sans); color: var(--dim); white-space: nowrap; }
+.ll-t { display: block; margin-top: 0.125rem; }
+.ll-c { font: 0.75rem var(--sans); color: var(--dim); white-space: nowrap; }
+
+/* Lamps: dim grey ring = written by a model; violet ring with a glow = a report pick waiting for Keep (or kept and
+   changed since); filled = kept; amber = flagged. The words are in the hover text and the open finding. */
+.ll-lamp { flex: none; display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 50%; align-self: center; vertical-align: -0.0625rem; }
+.ll-lamp.model { border: 1.5px solid var(--dim); opacity: .75; }
+.ll-lamp.pick { border: 2px solid var(--sleep); background: rgba(var(--sleep-rgb), .35); box-shadow: 0 0 0.375rem rgba(var(--sleep-rgb), .55); }
+.ll-lamp.kept { background: var(--lbl); }
+.ll-lamp.flag { border: 1.5px solid var(--amb); background: rgba(var(--amb-rgb), .25); }
+
+/* The open finding: full width above the board; in place under its card below 900 px */
+.ll-detail { margin-bottom: 0.875rem; }
+.ll-inplace { padding: 0.625rem 0.25rem 0.875rem; border-top: 1px solid var(--line2); background: rgba(var(--line-rgb), .03); }
+.ll-dtop { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.625rem 1rem; }
+.ll-dtitle { flex: 1 1 24rem; min-width: 0; }
+.ll-dtitle h2 { margin: 0.375rem 0 0.3125rem; font: 650 1.1875rem/1.3 var(--sans); color: var(--txt); }
+.ll-inplace .ll-dtitle h2 { font-size: 1.0625rem; }
+.ll-dmeta { font: 0.8438rem/1.45 var(--sans); color: var(--mut); }
+.ll-dbtns { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.ll-dbody { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0.25rem 1.5rem; margin-top: 0.875rem; }
+.ll-dbody.one { grid-template-columns: minmax(0, 1fr); max-width: 62rem; }
+@media (max-width: 1099px) { .ll-dbody { grid-template-columns: minmax(0, 1fr); } }
+.ll-dsec { margin-bottom: 0.875rem; }
+.ll-dsec > .lbl { display: block; margin-bottom: 0.5rem; }
+.ll-dsec .note { margin-top: 0.4375rem; }
+.ll-hist td { font-size: 0.8125rem; }
+.ll-hist tr.old td { color: var(--mut); }
+.ll-hist td.ll-ans { white-space: nowrap; }   /* a number with its unit stays on one line */
+.ll-doc { margin-top: 0.625rem; max-width: none; font-size: 0.875rem; }
+.ll-doc li::before { top: 0.8125rem; left: 0.4375rem; width: 0.3125rem; height: 0.3125rem; border: 0; border-radius: 50%; background: var(--dim); }
+.ll-addr { margin: 0.5rem 0 0; font: 0.75rem var(--mono); color: var(--dim); }
+
+/* Evidence rows: hub copies and repo files open in a new tab; jarvis-only and thread-only are plain text */
+.ll-ev { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; padding: 0.375rem 0.25rem; border-top: 1px solid var(--line);
+  color: var(--txt); text-decoration: none; font: 0.875rem/1.35 var(--sans); }
+a.ll-ev:hover { background: rgba(var(--line-rgb), .06); }
+a.ll-ev:focus-visible { outline: 2px solid var(--now); outline-offset: -2px; }
+a.ll-ev .ll-elab { color: var(--now); text-decoration: underline; text-decoration-color: rgba(var(--line-rgb), .45); text-underline-offset: .2em; }
+.ll-where { flex-shrink: 0; padding: 0.1875rem 0.3125rem; font: 600 0.625rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--lbl); box-shadow: inset 0 0 0 1px var(--line2); }
+.ll-where.off { color: var(--dim); box-shadow: none; outline: 1px dashed rgba(var(--grey-rgb), .45); outline-offset: -1px; }
+.ll-path { font: 0.75rem/1.35 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+
+/* Chart: label | bar and its number; the text never stretches with the panel */
+.ll-chart { margin: 0; padding: 0.625rem 0.75rem 0.5rem; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.ll-crow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.625rem; align-items: center; min-height: 1.75rem;
+  font: 0.8125rem/1.25 var(--sans); color: var(--mut); }
+.ll-clab { text-align: right; overflow-wrap: anywhere; }
+.ll-ctrk { display: flex; align-items: center; gap: 0.375rem; min-width: 0; align-self: stretch; border-left: 1px solid var(--line2); }
+.ll-cbar { display: block; flex: none; height: 0.875rem; }
+.ll-cbar rect { fill: var(--ll-bar); }
+.ll-crow.hi .ll-clab { color: var(--txt); }
+.ll-crow.hi .ll-cbar rect { fill: var(--ll-hi); }
+.ll-crow.base .ll-cbar rect { fill: rgba(var(--grey-rgb), .5); }
+.ll-cval { font: 500 0.8125rem var(--mono); color: var(--txt); white-space: nowrap; }
+.ll-cap { margin-top: 0.5rem; font: 0.75rem/1.4 var(--sans); color: var(--dim); }
+.ll-frame { display: block; width: 100%; height: 15rem; margin-top: 0.625rem; border: 0; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.ll-cacts { margin-top: 0.5rem; }
+
+/* Under the columns: the gap list line and the notes panel */
+.ll-below { display: flex; flex-direction: column; align-items: flex-start; gap: 0.875rem; margin-top: 0.875rem; }
+.ll-gaps { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; max-width: 100%; }
+.ll-gaps:empty { display: none; }
+.ll .hb.ll-gapbtn { white-space: normal; text-align: left; color: var(--mut); background: transparent; }
+.ll-gaplist { list-style: none; margin: 0; padding: 0 0.25rem; }
+.ll-gaplist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.3125rem 0; border-top: 1px solid var(--line); }
+.ll-gwhen { font: 0.75rem var(--sans); color: var(--dim); }
+.ll-notes { width: 100%; max-width: 48rem; }
+.ll-nform { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.ll-ta { width: 100%; min-height: 4.5rem; resize: vertical; padding: 0.5rem 0.625rem; border: 1px solid var(--line2); border-radius: 0;
+  background: var(--panel); color: var(--txt); font: 0.875rem/1.4 var(--sans); }
+.ll-ta::placeholder { color: var(--dim); }
+.ll-ta:focus { outline: 2px solid var(--now); outline-offset: -1px; border-color: var(--now); }
+.ll-nrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; }
+.ll-ngroups { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.ll-ncount { font: 0.8125rem var(--mono); color: var(--dim); }
+.ll-sp { flex: 1; }
+.ll-nlist { list-style: none; margin: 0; padding: 0; }
+.ll-nlist li { padding: 0.4375rem 0; border-top: 1px solid var(--line); }
+.ll-nlist li:first-child { border-top: 0; padding-top: 0; }
+.ll-ntext { font: 0.875rem/1.4 var(--sans); color: var(--txt); overflow-wrap: anywhere; white-space: pre-wrap; }
+.ll-nmeta { margin-top: 0.125rem; font: 0.8125rem var(--sans); color: var(--dim); }
+
+/* Hub lost: grey what the tab last knew */
+.st-unknown .ll-head, .st-unknown .ll-board, .st-unknown .ll-detail, .st-unknown .ll-below { filter: grayscale(1); opacity: .72; }
+
+@media (pointer: coarse) {
+  .ll .hb, .ll-card, .ll-ev, .ll-search { min-height: 44px; }
+  .ll-search { height: 44px; }
+}
+/* Nothing under 12 px on a phone (DESIGN.md) */
+@media (max-width: 640px) {
+  .ll .hb .n, .ll-w, .ll-c, .ll-path, .ll-where, .ll-cap, .ll-gwhen, .ll .word, .ll-addr, .ll-hist th { font-size: 0.8rem; }
+  .ll-search { max-width: none; flex-basis: 100%; }
+  .ll-hist td.ll-ans { white-space: normal; }   /* four columns must fit a phone */
+}

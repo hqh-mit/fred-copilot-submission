@@ -1,0 +1,341 @@
+/* 27B Advisor tab: centered hero composer that animates cleanly down to a bottom dock once asked,
+   plus live agent tool-call trace, live thought stream console, and Active Tier 2 Rules sidebar. */
+
+.t3-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-height: calc(100vh - 13.5rem);
+  position: relative;
+}
+
+/* Workspace (trace + thought stream + diagnosis + proposals + sidebar) */
+.t3-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
+  gap: 0.875rem;
+  align-items: start;
+  transition: opacity 320ms ease, transform 380ms cubic-bezier(.22, 1, .36, 1);
+}
+@media (max-width: 920px) { .t3-work { grid-template-columns: minmax(0, 1fr); } }
+
+/* Composer shell: animates smoothly between centered hero and docked bottom bar */
+.t3-composer-wrap {
+  transition: transform 440ms cubic-bezier(.22, 1, .36, 1), margin 440ms cubic-bezier(.22, 1, .36, 1),
+              max-width 440ms cubic-bezier(.22, 1, .36, 1), padding 320ms ease;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* HERO STATE: centered spotlight before the first ask or on "New prompt" */
+.t3-stage.is-hero {
+  justify-content: center;
+  align-items: center;
+  padding: 1.5rem 0 2.5rem;
+}
+.t3-stage.is-hero .t3-work {
+  display: none;
+}
+.t3-stage.is-hero .t3-composer-wrap {
+  max-width: 46rem;
+  transform: translateY(-0.5rem);
+}
+.t3-hero-head {
+  text-align: center;
+  margin-bottom: 1.125rem;
+  transition: opacity 240ms ease, max-height 320ms ease;
+}
+.t3-stage.is-docked .t3-hero-head {
+  display: none;
+}
+.t3-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--line2);
+  background: rgba(var(--line-rgb), .06);
+  font: 600 0.72rem/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--now);
+  margin-bottom: 0.75rem;
+}
+.t3-hero-title {
+  margin: 0 0 0.375rem;
+  font: 650 1.65rem/1.2 var(--sans);
+  letter-spacing: -0.015em;
+  color: #f4fbfc;
+}
+.t3-hero-sub {
+  margin: 0 auto;
+  max-width: 38rem;
+  font: 0.9062rem/1.45 var(--sans);
+  color: var(--mut);
+}
+
+/* DOCKED STATE: slides smoothly to the bottom while workspace takes center stage */
+.t3-stage.is-docked {
+  padding-bottom: 5.75rem;
+}
+.t3-stage.is-docked .t3-composer-wrap {
+  position: sticky;
+  bottom: 4.5rem;
+  z-index: 40;
+  max-width: 100%;
+  margin-top: auto;
+  transform: translateY(0);
+}
+.t3-stage.is-docked .t3-composer-pnl {
+  background: rgba(5, 13, 16, .95);
+  backdrop-filter: blur(10px);
+  border-color: var(--line2);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, .55), 0 0 0 1px rgba(var(--line-rgb), .18);
+  padding: 0.625rem 0.875rem;
+}
+.t3-stage.is-docked .t3-hero-runs { display: none; }
+.t3-stage.is-docked .t3-src,
+.t3-stage.is-docked .t3-chips { display: none; }   /* the docked box stays short, so it hides little of the answer */
+/* Docked: one row (model, question, buttons), wrapping only on a narrow screen. */
+.t3-stage.is-docked .t3-composer-pnl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.t3-stage.is-docked .t3-composer-pnl > .ph { order: 2; margin: 0; }
+.t3-stage.is-docked .t3-composer-pnl > .ph > h2,
+.t3-stage.is-docked .t3-composer-pnl > .ph > .rule,
+.t3-stage.is-docked .t3-composer-pnl .t3-model { display: none; }   /* the AI line up top says what the model is doing */
+.t3-stage.is-docked .t3-composer-pnl .t3-models { margin: 0; }
+.t3-stage.is-docked .t3-composer-pnl .t3-models > .lbl { display: none; }
+.t3-stage.is-docked .t3-composer-pnl .t3-ask { flex: 1 1 28rem; margin: 0; }
+.t3-how > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--mut);
+  font: 600 0.75rem var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.t3-how > summary::before { content: "▸"; margin-right: 0.5rem; }
+.t3-how[open] > summary::before { content: "▾"; }
+/* On a phone or a short screen (host-pi's touchscreen) a pinned box would cover most of the answer, so it is not pinned.
+   It sits at the top of the page, above the answer, rather than at the end of a long scroll. */
+@media (max-width: 640px), (max-height: 700px) {
+  .t3-stage.is-docked .t3-composer-wrap { position: static; order: -1; margin-top: 0; }
+  .t3-stage.is-docked { padding-bottom: 0; }
+}
+
+.t3-comp-right { display: inline-flex; align-items: center; gap: 0.5rem; }
+.t3-composer-pnl {
+  background: rgba(8, 18, 22, .78);
+  border-color: var(--line2);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .42);
+}
+
+/* Model buttons (model-picker.js): the lit one is the model whose server answers. */
+.t3-models { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.625rem; }
+.t3-models[hidden] { display: none; }
+.t3-models .t3-mode { min-height: 44px; min-width: 4.75rem; }
+.t3-models .t3-mode[aria-pressed="true"] { color: #f4fbfc; background: rgba(var(--line-rgb), .24); box-shadow: inset 0 0 0 1.5px var(--now); }
+.t3-modelstate { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--mut); font: 0.8rem var(--mono); }
+/* Switch progress: fills toward how long this model took last time; sweeps when there is nothing to compare with. */
+.t3-loadbar { flex: 1 1 100%; height: 6px; margin: 0; padding: 0; border: 0; -webkit-appearance: none; appearance: none;
+  background: rgba(var(--line-rgb), .2); overflow: hidden; }
+.t3-loadbar[hidden] { display: none; }
+.t3-loadbar::-webkit-progress-bar { background: transparent; }
+.t3-loadbar::-webkit-progress-value { background: var(--now); transition: width 1s linear; }
+.t3-loadbar::-moz-progress-bar { background: var(--now); }
+.t3-loadbar.over::-webkit-progress-value { background: var(--amb); }
+.t3-loadbar.over::-moz-progress-bar { background: var(--amb); }
+.t3-loadbar:indeterminate { background: linear-gradient(90deg, transparent 0 35%, var(--now) 35% 65%, transparent 65% 100%) 0 0 / 200% 100%;
+  animation: t3Sweep 1.4s linear infinite; }
+@keyframes t3Sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.t3-loadtime { color: var(--txt); }
+
+.t3-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5625rem;
+}
+.t3-chip {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: rgba(var(--line-rgb), .04);
+  color: var(--mut);
+  padding: 0.25rem 0.5625rem;
+  font: 0.78rem/1.25 var(--sans);
+  transition: border-color .12s, color .12s, background .12s;
+}
+.t3-chip:hover {
+  border-color: var(--line2);
+  color: var(--now);
+  background: rgba(var(--line-rgb), .11);
+}
+
+.t3-hero-runs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4375rem;
+  margin-top: 0.875rem;
+}
+.t3-run-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5625rem;
+  border: 1px solid var(--line);
+  background: rgba(var(--line-rgb), .03);
+  font: 0.75rem/1.2 var(--mono);
+  color: var(--mut);
+}
+
+/* Tool-call & action trace timeline */
+.t3-trace {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+}
+.t3-step {
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid var(--line);
+  background: rgba(var(--line-rgb), .025);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.t3-step.running {
+  border-color: rgba(var(--line-rgb), .5);
+  background: rgba(var(--line-rgb), .07);
+}
+.t3-step.error {
+  border-color: rgba(var(--red-rgb), .45);
+  background: rgba(var(--red-rgb), .05);
+}
+.t3-step-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.t3-step-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ok);
+}
+.t3-step.done .t3-step-dot { background: #5be3a6; box-shadow: 0 0 8px rgba(91, 227, 166, .45); }
+.t3-step.error .t3-step-dot { background: var(--red); }
+.t3-step-lbl { font: 500 0.8438rem/1.3 var(--sans); color: var(--txt); }
+.t3-step-sum { margin-left: auto; font: 0.75rem/1.2 var(--mono); color: var(--mut); }
+.t3-step-det { margin: 0.15rem 0 0; }
+.t3-step-det summary { font: 0.75rem var(--mono); color: var(--dim); cursor: pointer; }
+.t3-step-det pre {
+  margin: 0.3rem 0 0;
+  padding: 0.45rem 0.55rem;
+  background: #060e11;
+  border: 1px solid var(--line);
+  font: 0.75rem/1.4 var(--mono);
+  color: var(--mut);
+  white-space: pre-wrap;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+/* Live Thought Stream & Token Output Console */
+.t3-stream-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.t3-stream-box {
+  background: #050c0f;
+  border: 1px solid var(--line);
+  padding: 0.5625rem 0.75rem;
+}
+.t3-stream-box.thought {
+  border-left: 2px solid var(--sleep);
+  background: rgba(167, 172, 255, .04);
+}
+.t3-stream-box.output {
+  border-left: 2px solid var(--now);
+}
+.t3-stream-hdr {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font: 600 0.6875rem/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--lbl);
+}
+.t3-stream-box.thought .t3-stream-hdr { color: var(--sleep); }
+.t3-stream-pre {
+  margin: 0;
+  font: 0.78rem/1.48 var(--mono);
+  color: var(--txt);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.t3-stream-box.thought .t3-stream-pre { color: #d6daff; }
+.t3-cursor {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.9em;
+  vertical-align: -0.12em;
+  margin-left: 0.15rem;
+  background: var(--now);
+  animation: t3Blink 0.9s steps(1) infinite;
+}
+@keyframes t3Blink { 50% { opacity: 0; } }
+
+/* Active Tier 2 Rules & Recent Runs Sidebar */
+.t3-rules-list, .t3-runs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.t3-rule-card, .t3-run-card {
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--line);
+  background: rgba(var(--line-rgb), .025);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.t3-rule-top, .t3-run-top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.t3-rule-id { font: 600 0.8125rem/1.2 var(--mono); color: var(--now); }
+.t3-rule-act { font: 600 0.75rem/1.1 var(--mono); color: var(--amb); }
+.t3-rule-cond { font: 0.75rem/1.3 var(--mono); color: var(--mut); }
+.t3-rule-why { font: 0.78rem/1.35 var(--sans); color: var(--dim); }
+.t3-rule-del { margin-left: auto; }
+
+.t3-src-pill {
+  font: 600 0.65rem/1 var(--mono);
+  letter-spacing: .08em;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--line2);
+  color: var(--now);
+  background: rgba(var(--line-rgb), .08);
+}
+.t3-src-pill.sim {
+  color: var(--amb);
+  border-color: rgba(var(--amb-rgb), .55);
+  background: rgba(var(--amb-rgb), .1);
+}
+.t3-run-stats {
+  font: 0.75rem/1.35 var(--mono);
+  color: var(--mut);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.t3-again { margin: 0.5rem 0; align-self: flex-start; }

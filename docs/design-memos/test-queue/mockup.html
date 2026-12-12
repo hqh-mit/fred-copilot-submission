@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Tests tab (FrED Copilot)</title>
+<style>
+:root {
+  --bg: #04090b; --panel: rgba(120,190,200,.03);
+  --line-rgb: 120,200,210; --line: rgba(var(--line-rgb), .13); --line2: rgba(var(--line-rgb), .30);
+  --lbl: #82b3ba; --txt: #e4eef0; --mut: #9db2b6; --dim: #6f878c; --now: #c8f3f6;
+  --red: #ff5b6e; --red-rgb: 255,91,110; --amb: #ffb547; --amb-rgb: 255,181,71;
+  --grey: #a3adb0; --grey-rgb: 163,173,176; --sleep: #a7acff; --sleep-rgb: 167,172,255; --ok: #4f8c94;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); font-size: 16px; }
+body { margin: 0; color: var(--txt); font: 1rem/1.4 var(--sans); background: var(--bg); font-variant-numeric: tabular-nums; }
+#page { margin: 0 auto; max-width: 92rem; padding: 0.875rem 1.25rem 1.75rem; }
+[hidden] { display: none !important; }
+.lbl { margin: 0; font: 600 0.7188rem/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--lbl); }
+button { font: inherit; color: inherit; }
+.mockflag { margin: 0 0 .75rem; padding: .5rem .75rem; font: .8438rem/1.4 var(--sans); color: var(--sleep);
+  box-shadow: inset 0 0 0 1px rgba(var(--sleep-rgb), .5); display: flex; gap: .75rem; align-items: center; }
+.mockflag .sp { flex: 1; }
+.hb { --c: var(--line-rgb); cursor: pointer; border: 0; padding: 0.4375rem 0.75rem; color: var(--txt); font: 500 0.875rem/1.1 var(--sans);
+  background: rgba(var(--c), .04); box-shadow: inset 0 0 0 1px rgba(var(--c), .28); white-space: nowrap; display: inline-flex; align-items: center; gap: 0.375rem;
+  clip-path: polygon(0.3125rem 0, 100% 0, 100% calc(100% - 0.3125rem), calc(100% - 0.3125rem) 100%, 0 100%, 0 0.3125rem); }
+.hb:hover { background: rgba(var(--c), .14); box-shadow: inset 0 0 0 1px rgba(var(--c), .6); }
+.hb.sm { padding: 0.3125rem 0.5625rem; font-size: 0.8125rem; }
+.hb.warnbtn { --c: var(--amb-rgb); color: var(--amb); background: rgba(var(--amb-rgb), .1); }
+.hb.stop { --c: var(--red-rgb); color: #fff; font-weight: 650; background: rgba(var(--red-rgb), .78); box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), 1); }
+.pnl { position: relative; padding: 0.8125rem 1rem 0.9375rem; background: var(--panel); border: 1px solid var(--line); min-width: 0; margin-bottom: .875rem; }
+.pnl::before { content: ""; position: absolute; inset: -1px; pointer-events: none; --k: var(--line2);
+  background:
+    linear-gradient(var(--k), var(--k)) top left / 0.625rem 1px, linear-gradient(var(--k), var(--k)) top left / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) top right / 0.625rem 1px, linear-gradient(var(--k), var(--k)) top right / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) bottom left / 0.625rem 1px, linear-gradient(var(--k), var(--k)) bottom left / 1px 0.625rem,
+    linear-gradient(var(--k), var(--k)) bottom right / 0.625rem 1px, linear-gradient(var(--k), var(--k)) bottom right / 1px 0.625rem;
+  background-repeat: no-repeat; }
+.ph { display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.6875rem; min-height: 1.125rem; }
+.ph .rule { flex: 1; height: 1px; background: var(--line); }
+.ph .ctr { font: 500 0.8438rem var(--sans); color: var(--mut); white-space: nowrap; }
+.ph .ctr b { font: 600 0.8438rem var(--mono); color: var(--txt); }
+.head { display: flex; align-items: center; gap: 0.875rem; }
+.brand { display: flex; align-items: center; gap: 0.6875rem; }
+.emb { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 2px solid var(--line2); display: grid; place-items: center; font: 600 1.05rem var(--mono); color: var(--lbl); }
+.wm { font: 600 1.25rem/1 var(--sans); letter-spacing: .04em; }
+.sit { flex: 1; font: 500 0.9062rem/1.3 var(--sans); color: var(--mut); }
+.sit b { color: var(--txt); } .sit .a { color: var(--amb); }
+.who { font: 500 0.8438rem var(--sans); color: var(--mut); } .who b { color: var(--txt); }
+.head .hb.stop { padding: 0.625rem 1.25rem; font-size: 0.9688rem; letter-spacing: .04em; min-height: 2.75rem; }
+.tabs { display: flex; align-items: flex-end; gap: 0.25rem; margin: 0.875rem 0; border-bottom: 1px solid var(--line2); }
+.tab { position: relative; display: inline-flex; align-items: center; gap: 0.4375rem; border: 0; padding: 0.5625rem 0.9375rem; color: var(--mut); font: 500 0.9375rem/1.1 var(--sans); background: transparent; cursor: pointer; }
+.tab.here { color: var(--txt); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line2), 0 1px 0 var(--bg); }
+.tab.here::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--lbl); }
+.tab .n { font: 600 0.75rem/1 var(--mono); padding: 0.125rem 0.3125rem; background: rgba(var(--line-rgb), .16); color: var(--txt); }
+.word { font: 600 0.6875rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 0.25rem 0.375rem; white-space: nowrap; display: inline-block; }
+.word.amb { color: var(--amb); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .6); }
+.word.red { color: var(--red); box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), .6); }
+.word.grey { color: var(--grey); border: 1px dashed rgba(var(--grey-rgb), .7); }
+.word.vio { color: var(--sleep); box-shadow: inset 0 0 0 1px rgba(var(--sleep-rgb), .6); }
+.word.teal { color: var(--lbl); box-shadow: inset 0 0 0 1px var(--line2); }
+.m { color: var(--mut); } .d { color: var(--dim); } .a { color: var(--amb); } .r { color: #ff98a6; }
+.mono { font-family: var(--mono); }
+
+/* 1. The Pi strip */
+.strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; }
+.cell { padding: 0.5rem 0.625rem; box-shadow: inset 0 0 0 1px var(--line); min-height: 4.1rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.cell .pn { font: 600 0.9375rem var(--sans); display: flex; gap: .4rem; align-items: center; }
+.cell .pn .lamp { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); }
+.cell .what { font: 0.8438rem/1.3 var(--sans); color: var(--mut); }
+.cell.held { box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .55); background: rgba(var(--amb-rgb), .04); }
+.cell.held .what { color: var(--txt); }
+.cell.held .lamp { background: transparent; border: 1.5px solid var(--amb); width: .625rem; height: .625rem; }
+.cell.span4 { grid-column: span 4; }
+.cell.unq { box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .55); background: repeating-linear-gradient(135deg, rgba(var(--amb-rgb), .06) 0 .5rem, transparent .5rem 1rem); }
+.cell .pis { display: flex; gap: 1.25rem; font: 600 .9375rem var(--sans); }
+.strip-note { margin-top: .5rem; font: .8125rem var(--sans); color: var(--dim); }
+
+/* 2. Running */
+.job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .375rem 1.25rem; padding: .25rem 0 0; }
+.job .nm { font: 600 1.125rem/1.25 var(--sans); }
+.job .by { font: .875rem var(--sans); color: var(--mut); }
+.job .big { font: 300 2rem/1 var(--mono); text-align: right; }
+.job .big small { display: block; font: .78rem var(--sans); color: var(--dim); margin-top: .3rem; }
+.kv { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .3125rem .75rem; margin-top: .625rem; font: .8438rem/1.35 var(--sans); grid-column: 1 / -1; }
+.kv dt { font: 600 .6875rem/1.9 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lbl); margin: 0; }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.kv dd .mono { font-size: .8125rem; }
+.acts { display: flex; gap: .375rem; margin-top: .75rem; grid-column: 1 / -1; align-items: center; flex-wrap: wrap; }
+.confirm { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), .55); font: .875rem var(--sans); }
+.chip { font: 600 .75rem/1 var(--mono); padding: .2rem .35rem; background: rgba(var(--line-rgb), .12); color: var(--txt); margin-right: .25rem; }
+
+/* 3. Waiting */
+.wrow { display: grid; grid-template-columns: 2rem minmax(0, 1.5fr) minmax(0, 1.5fr) 6.5rem auto; gap: .75rem; align-items: center; padding: .625rem 0; border-top: 1px solid var(--line); font: .875rem/1.35 var(--sans); }
+.wrow:first-of-type { border-top: 0; }
+.wrow .pos { font: 300 1.5rem/1 var(--mono); color: var(--mut); text-align: center; }
+.wrow .nm { font-weight: 600; }
+.wrow .end { display: flex; gap: .375rem; justify-content: flex-end; }
+.wrow .t { font-family: var(--mono); text-align: right; }
+
+/* 4. Timeline */
+.tl { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .25rem .5rem; font: .8125rem var(--sans); }
+.tl .rn { color: var(--mut); align-self: center; }
+.tl .lane { position: relative; height: 1.375rem; background: rgba(var(--line-rgb), .05); }
+.tl .bar { position: absolute; top: 2px; bottom: 2px; background: rgba(var(--line-rgb), .32); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .55); overflow: hidden; white-space: nowrap; font: .72rem/1.1rem var(--sans); color: var(--txt); padding: 0 .3rem; }
+.tl .bar.now { background: rgba(var(--amb-rgb), .22); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .7); }
+.tl .bar.bad { background: rgba(var(--red-rgb), .18); box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), .6); }
+.tl .bar.lost { background: repeating-linear-gradient(135deg, rgba(var(--grey-rgb), .2) 0 .4rem, transparent .4rem .8rem); box-shadow: inset 0 0 0 1px rgba(var(--grey-rgb), .6); }
+.tl .axis { position: relative; height: 1rem; color: var(--dim); font: .72rem var(--mono); }
+.tl .axis span { position: absolute; transform: translateX(-50%); }
+.tl .nowline { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--now); right: 0; }
+.legend { display: flex; gap: 1rem; margin-top: .5rem; font: .8125rem var(--sans); color: var(--dim); flex-wrap: wrap; }
+.legend i { display: inline-block; width: .9rem; height: .6rem; margin-right: .3rem; vertical-align: middle; }
+.legend .l1 { background: rgba(var(--line-rgb), .32); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .55); }
+.legend .l2 { background: rgba(var(--amb-rgb), .22); box-shadow: inset 0 0 0 1px rgba(var(--amb-rgb), .7); }
+.legend .l3 { background: rgba(var(--red-rgb), .18); box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), .6); }
+.legend .l4 { background: repeating-linear-gradient(135deg, rgba(var(--grey-rgb), .3) 0 .2rem, transparent .2rem .4rem); box-shadow: inset 0 0 0 1px rgba(var(--grey-rgb), .6); }
+
+/* 5. Finished */
+table { width: 100%; border-collapse: collapse; font: .875rem/1.35 var(--sans); }
+th { text-align: left; font: 600 .6875rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lbl); padding: .375rem .5rem .5rem 0; }
+td { padding: .5rem .5rem .5rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+td.t, th.t { text-align: right; font-family: var(--mono); }
+tr.day td { border-top: 0; padding-top: .875rem; font: 600 .75rem var(--mono); color: var(--mut); letter-spacing: .08em; }
+td .sub { display: block; color: var(--dim); font-size: .8125rem; }
+td .mono { font-size: .8125rem; }
+.more { margin-top: .625rem; display: flex; gap: .5rem; align-items: center; }
+
+/* The i pop-up (the five lines) */
+.info { margin-bottom: .875rem; padding: .75rem 1rem; box-shadow: inset 0 0 0 1px rgba(var(--sleep-rgb), .5); font: .875rem/1.45 var(--sans); }
+.info li { margin: .2rem 0; }
+.info b { color: var(--sleep); font-weight: 600; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .875rem; }
+.cols .pnl { margin-bottom: 0; }
+@media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } .strip { grid-template-columns: 1fr 1fr; } .cell.span4 { grid-column: 1 / -1; } .wrow { grid-template-columns: 2rem minmax(0, 1fr); } .wrow .wf, .wrow .t, .wrow .end { grid-column: 2; text-align: left; justify-content: flex-start; } .wrow .t .d { display: inline; margin-left: .5rem; } }
+</style>
+</head>
+<body>
+<div id="page">
+  <div class="mockflag">
+    <span>Mockup. Not live data: the jobs are shaped on the Pi tests run from jarvis on 4 Dec 2026. Times are examples.</span>
+    <span class="sp"></span>
+    <button class="hb sm" type="button" id="ibtn" title="Why this design: the five lines">i</button>
+  </div>
+  <div class="info" id="info" hidden>
+    <ul>
+      <li><b>Real case:</b> 4 Dec 2026, 13:50 and 14:17. Hung asked twice "what tests are running on the pi". Answering took ssh to 5 Pis, reading ps, systemd units, two log files and the adapter's request log. The copilot end-to-end test and the Swift 27B test were fighting over the same four Pis.</li>
+      <li><b>Why not already:</b> there is no shared list. Each of 13 scripts keeps its own "wait until free" check and nothing records what ran or how long it took.</li>
+      <li><b>How often:</b> about 30 Pi jobs started from jarvis on 4 Dec (journalctl --user). Questions about it: 2 in 30 minutes that day.</li>
+      <li><b>Played through:</b> open Tests. The strip says the four LLM Pis are held by "Swift 27B per-Pi slices", 15 min in. Waiting shows the copilot test 1st, waiting for it. No ssh.</li>
+      <li><b>Prediction + log:</b> within a week, "what's running on the Pis" is answered from this tab (no ssh check by a model) at least 4 times out of 5, and no two Pi tests overlap in the queue log. The log will exist once built (the queue's job table); today: no.</li>
+    </ul>
+  </div>
+
+  <header class="head">
+    <div class="brand"><span class="emb">FC</span><span class="wm">FrED Copilot</span></div>
+    <div class="sit">5 of 5 online · <b>1 test running</b> · 2 waiting · <span class="a">host-pi busy, not queued</span></div>
+    <div class="who"><b>Hung</b> · admin</div>
+    <button class="hb stop" type="button">STOP ALL</button>
+  </header>
+  <nav class="tabs">
+    <button class="tab" type="button">Fleet</button>
+    <button class="tab" type="button">Control</button>
+    <button class="tab" type="button">FrED</button>
+    <button class="tab" type="button">Team</button>
+    <button class="tab here" type="button" title="Tests on the Pis: running, waiting and finished">Tests <span class="n" title="1 running · 2 waiting">1·2</span></button>
+  </nav>
+
+  <!-- 1. On the Pis now -->
+  <section class="pnl">
+    <div class="ph"><h2 class="lbl">On the Pis now</h2><span class="rule"></span>
+      <span class="ctr" title="Nothing new starts while paused; running tests carry on">Queue <b>on</b></span>
+      <button class="hb sm" type="button" title="Nothing new starts while paused. Running tests carry on.">Pause</button></div>
+    <div class="strip">
+      <div class="cell held span4" title="Held by one test: the four Pis that run the shared model">
+        <div class="pis"><span>hung-pi</span><span>isaac-pi</span><span>baran-pi</span><span>yoon-pi</span></div>
+        <div class="what"><span class="word amb">LLM group</span> Swift 27B per-Pi slices · 15 min</div>
+      </div>
+      <div class="cell unq" title="No test holds host-pi, but its 1-minute CPU load is 2.4 of 4 cores (from the fleet agent). Something is running outside the queue.">
+        <div class="pn"><span class="lamp"></span>host-pi</div>
+        <div class="what"><span class="a">Busy, not queued</span> · load 2.4</div>
+      </div>
+    </div>
+    <div class="strip-note">Amber: a queued test holds it. Striped: CPU busy with no queued test (load from the fleet agent, every 2 s).</div>
+  </section>
+
+  <div class="cols">
+    <!-- 2. Running -->
+    <section class="pnl">
+      <div class="ph"><h2 class="lbl">Running</h2><span class="rule"></span><span class="ctr"><b>1</b></span></div>
+      <div class="job">
+        <div>
+          <div class="nm">Swift 27B per-Pi slices</div>
+          <div class="by">Claude, Swift 27B thread · Hung · from jarvis</div>
+        </div>
+        <div class="big" title="Since the queue gave it the Pis at 14:10">15:04<small>started 14:10</small></div>
+        <dl class="kv">
+          <dt>Pis</dt><dd><span class="chip">LLM group</span><span class="m">hung, isaac, baran, yoon</span></dd>
+          <dt>Now</dt><dd title="Last line of the test's progress file, sent with each heartbeat">split 2 of 4 <span class="d">· 8 s ago</span></dd>
+          <dt>Heard</dt><dd title="The runner reports every 15 s. After 3 minutes of silence the test is marked Lost and its Pis are freed.">6 s ago</dd>
+          <dt>Earlier</dt><dd title="How long the last runs with the same name took, from this log">35 min <span class="d">(stopped)</span></dd>
+          <dt>Log</dt><dd><span class="mono">jarvis:/mnt/models/fred-llm/work/build/lead/slices/pi27b/run.log</span></dd>
+          <dt>Afterwards</dt><dd title="The runner runs this when the test ends, however it ends">starts the 9B model again <span class="d mono">ssh yoon-pi-admin sudo systemctl start fred-llm-api</span></dd>
+        </dl>
+        <div class="acts" id="stopwrap">
+          <button class="hb sm" type="button" id="stop1" title="Asks the runner to stop the test. It sends SIGTERM, then runs the 'afterwards' command.">Stop test</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Waiting -->
+    <section class="pnl">
+      <div class="ph"><h2 class="lbl">Waiting</h2><span class="rule"></span><span class="ctr"><b>2</b> in line</span></div>
+      <div class="wrow">
+        <div class="pos">1</div>
+        <div><div class="nm">Copilot end-to-end</div><div class="m">Claude, Distributed Llama thread · from jarvis</div></div>
+        <div class="wf"><span class="chip">LLM group</span><span class="chip">host-pi</span><div class="d">waiting for: Swift 27B per-Pi slices</div></div>
+        <div class="t" title="Waited since 14:08. Earlier runs with this name took 6 and 7 min.">12 min<div class="d">ran 6, 7 min</div></div>
+        <div class="end"><button class="hb sm" type="button" title="Two presses. Removes it from the line; the runner exits.">Cancel</button></div>
+      </div>
+      <div class="wrow">
+        <div class="pos">2</div>
+        <div><div class="nm">CPU window 3</div><div class="m">Claude, Pi CPU thread · from jarvis</div></div>
+        <div class="wf"><span class="chip">LLM group</span><div class="d">waiting for: Swift 27B per-Pi slices, Copilot end-to-end</div></div>
+        <div class="t" title="Waited since 13:39. No earlier run with this name.">45 min<div class="d">first run</div></div>
+        <div class="end"><button class="hb sm" type="button" title="Move to the front of the line (operators and admins)">First</button><button class="hb sm" type="button">Cancel</button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. Last 12 hours -->
+  <section class="pnl">
+    <div class="ph"><h2 class="lbl">Last 12 hours</h2><span class="rule"></span><span class="ctr">03:00 to now</span></div>
+    <div class="tl">
+      <div></div>
+      <div class="axis"><span style="left:0%">03:00</span><span style="left:26.1%">06:00</span><span style="left:52.2%">09:00</span><span style="left:78.3%">12:00</span><span style="left:100%">now</span></div>
+      <div class="rn">LLM group</div>
+      <div class="lane">
+        <div class="bar" style="left:0%;width:3.5%" title="CPU step 0 · done · 24 min">step 0</div>
+        <div class="bar" style="left:4%;width:32%" title="Swift 27B on 4 Pis · done · 3 h 41 min">Swift 27B on 4 Pis</div>
+        <div class="bar" style="left:57%;width:6%" title="GPU stage 1 · done · 41 min">GPU 1</div>
+        <div class="bar" style="left:63.5%;width:5%" title="CPU window 1 · done · 16 min">win 1</div>
+        <div class="bar bad" style="left:69%;width:5%" title="CPU window 2 · failed (exit 1) · 33 min">win 2</div>
+        <div class="bar lost" style="left:74.5%;width:4.5%" title="Swift 27B per-Pi slices · stopped by Hung · 35 min">slices</div>
+        <div class="bar" style="left:84.5%;width:5.5%" title="GPU diagnosis · done · 38 min">GPU diag</div>
+        <div class="bar" style="left:90.2%;width:5.4%" title="Copilot end-to-end (c) · done · 23 min">e2e c</div>
+        <div class="bar now" style="left:97.8%;width:2.2%" title="Swift 27B per-Pi slices · running · 15 min">27B</div>
+      </div>
+      <div class="rn">host-pi</div>
+      <div class="lane">
+        <div class="bar" style="left:6%;width:2%" title="Vision load test · done · 9 min"></div>
+        <div class="bar" style="left:90.2%;width:5.4%" title="Copilot end-to-end (c) · done · 23 min">e2e c</div>
+      </div>
+    </div>
+    <div class="legend"><span><i class="l1"></i>done</span><span><i class="l2"></i>running</span><span><i class="l3"></i>failed</span><span><i class="l4"></i>stopped or lost</span><span>Hover a bar for name, result and time. Rows for single Pis appear when a test held one alone.</span></div>
+  </section>
+
+  <!-- 5. Finished -->
+  <section class="pnl">
+    <div class="ph"><h2 class="lbl">Finished</h2><span class="rule"></span><span class="ctr">last 7 days · <b>23</b> tests</span></div>
+    <table>
+      <thead><tr><th>Result</th><th>Test</th><th>Pis</th><th>Started</th><th class="t" title="From the queue giving it the Pis to the runner reporting the end">Took</th><th class="t" title="Time in line before it started">Waited</th><th>Log</th></tr></thead>
+      <tbody>
+        <tr class="day"><td colspan="7">TODAY, FRI 4 DEC</td></tr>
+        <tr><td><span class="word teal">Done</span></td><td>Copilot end-to-end (c)<span class="sub">Claude, Distributed Llama thread</span></td><td>LLM group, host-pi</td><td class="mono">13:27</td><td class="t">23 min</td><td class="t">0 min</td><td><span class="mono d">~/e2e-merged/c/run.log</span></td></tr>
+        <tr><td><span class="word teal">Done</span></td><td>GPU diagnosis<span class="sub">Claude, Pi GPU thread</span></td><td>LLM group</td><td class="mono">12:47</td><td class="t">38 min</td><td class="t">4 min</td><td><span class="mono d">…/gpu/diag/run.log</span></td></tr>
+        <tr><td><span class="word teal">Done</span></td><td>CPU deploy<span class="sub">Claude, Pi CPU thread</span></td><td>LLM group</td><td class="mono">12:37</td><td class="t">34 s</td><td class="t">0 min</td><td><span class="mono d">…/cpu/deploy.log</span></td></tr>
+        <tr><td><span class="word grey" title="Hung pressed Stop at 12:31. The 9B model was started again afterwards.">Stopped</span></td><td>Swift 27B per-Pi slices<span class="sub">stopped by Hung · 9B model started again</span></td><td>LLM group</td><td class="mono">11:56</td><td class="t">35 min</td><td class="t">0 min</td><td><span class="mono d">…/slices/pi27b/run.log</span></td></tr>
+        <tr><td><span class="word red" title="The test's command ended with exit code 1">Failed · 1</span></td><td>CPU window 2<span class="sub">Claude, Pi CPU thread</span></td><td>LLM group</td><td class="mono">10:34</td><td class="t">33 min</td><td class="t">6 min</td><td><span class="mono d">…/cpu/window2/run.log</span></td></tr>
+        <tr><td><span class="word grey" title="The runner stopped reporting for 3 minutes. Its Pis were freed. The after-command was not run.">Lost</span></td><td>Copilot end-to-end (b)<span class="sub r">Not restored: run <span class="mono">ssh yoon-pi-admin sudo systemctl start fred-llm-api</span></span></td><td>LLM group, host-pi</td><td class="mono">09:12</td><td class="t">≥ 8 min</td><td class="t">0 min</td><td><span class="mono d">~/e2e-merged/b/run.log</span></td></tr>
+        <tr><td><span class="word teal">Done</span></td><td>Swift 27B on 4 Pis<span class="sub">Claude, Swift 27B thread</span></td><td>LLM group</td><td class="mono">03:27</td><td class="t">3 h 41 min</td><td class="t">2 min</td><td><span class="mono d">…/lead/pi27b/run.log</span></td></tr>
+        <tr class="day"><td colspan="7">THU 3 DEC</td></tr>
+        <tr><td><span class="word grey" title="Cancelled while waiting; it never ran">Cancelled</span></td><td>Qwen 9B GPQA, Q8<span class="sub">cancelled by Hung while waiting</span></td><td>LLM group</td><td class="mono">—</td><td class="t">—</td><td class="t">40 min</td><td><span class="d">—</span></td></tr>
+      </tbody>
+    </table>
+    <div class="more"><button class="hb sm" type="button">Show 30 days</button><span class="d">Kept 30 days on host-pi.</span></div>
+  </section>
+</div>
+<script>
+  document.getElementById("ibtn").onclick = () => { const i = document.getElementById("info"); i.hidden = !i.hidden; };
+  const wrap = document.getElementById("stopwrap");
+  document.getElementById("stop1").onclick = () => {
+    wrap.innerHTML = '<div class="confirm"><span>Stop "Swift 27B per-Pi slices"? It is 15 min in. The 9B model will be started again.</span><button class="hb sm stop" type="button">Stop it</button><button class="hb sm" type="button" id="keep">Keep running</button></div>';
+    document.getElementById("keep").onclick = () => location.reload();
+  };
+</script>
+</body>
+</html>

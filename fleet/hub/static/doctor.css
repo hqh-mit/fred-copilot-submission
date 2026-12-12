@@ -1,0 +1,77 @@
+/* Doctor tab: host-pi's room (live picture, call, capture) on the left, the captures and their notes on the right.
+   On top of base.css and fred.css. Colour only for state: amber = camera live, red = recording. */
+.dr-cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.dr-room .ph .word { flex-shrink: 0; }
+
+/* The stage keeps 16:9 whether it shows the live picture, a replay or a message */
+.dr-stage { position: relative; aspect-ratio: 16 / 9; background: #071114; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.dr-pic { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.dr-blank { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 1.25rem; text-align: center; color: var(--mut); font: 0.9062rem/1.45 var(--sans); }
+.dr-blank > div { max-width: 34rem; }
+.dr-blank .big { font: 600 1.0625rem/1.2 var(--sans); color: var(--txt); }
+.dr-audio { width: min(28rem, 90%); }
+.dr-tag { position: absolute; left: 0.5rem; top: 0.5rem; padding: 0.25rem 0.4375rem; font: 600 0.6875rem/1 var(--mono); letter-spacing: .12em;
+  text-transform: uppercase; color: var(--txt); background: rgba(4, 9, 11, .78); box-shadow: inset 0 0 0 1px var(--line2); }
+.dr-tag.grey { color: var(--grey); left: auto; right: 0.5rem; }
+.dr-under:empty { display: none; }
+
+/* Controls */
+.dr-ctl { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.dr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.dr-row .sp { flex: 1; }
+.dr-row .hb { min-height: 2.75rem; }
+.dr-row .note { margin: 0; }
+.dr-sw { padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.dr-talk { flex-direction: column; justify-content: center; gap: 0.3125rem; min-width: 8.5rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dr-talk.on { color: #f4fbfc; background: rgba(var(--line-rgb), .24); box-shadow: inset 0 0 0 1.5px var(--now); }
+.dr-lvl { width: 100%; height: 3px; background: rgba(var(--line-rgb), .2); overflow: hidden; }
+.dr-fill { display: block; height: 100%; width: 0%; background: var(--now); transition: width 60ms linear; }
+.dr-note { display: flex; gap: 0.375rem; margin-top: 0.625rem; }
+.dr-note:empty { display: none; }
+.dr-note .hb { min-height: 2.75rem; flex-shrink: 0; }
+.dr-in { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; color: var(--txt); font: 0.9375rem var(--sans); background: rgba(var(--line-rgb), .05);
+  border: 0; box-shadow: inset 0 0 0 1px var(--line2); }
+.dr-in::placeholder { color: var(--dim); }
+.dr-in:focus-visible { outline: 2px solid var(--now); outline-offset: 1px; }
+
+/* Captures */
+.dr-list { display: flex; flex-direction: column; max-height: 44rem; overflow-y: auto; margin: 0 -0.25rem; padding: 0 0.25rem; }
+.dr-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem 0.625rem; align-items: center; padding: 0.5625rem 0; border-top: 1px solid var(--line); }
+.dr-item:first-child { border-top: 0; padding-top: 0.125rem; }
+.dr-item.here { background: rgba(var(--line-rgb), .07); box-shadow: inset 2px 0 0 var(--lbl); padding-left: 0.5rem; padding-right: 0.375rem; }
+.dr-pick { display: flex; align-items: center; gap: 0.625rem; min-width: 0; min-height: 2.75rem; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; }
+.dr-pick:focus-visible { outline: 2px solid var(--now); outline-offset: 2px; }
+.dr-thumb { width: 4.5rem; height: 2.5312rem; flex-shrink: 0; object-fit: cover; background: #071114; box-shadow: inset 0 0 0 1px var(--line); }
+.dr-k { display: grid; place-items: center; font: 600 0.6875rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lbl); }
+.dr-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.5rem; min-width: 0; font: 0.9062rem/1.3 var(--sans); color: var(--txt); }
+.dr-what b { font-weight: 600; white-space: nowrap; }
+.dr-meta { flex-basis: 100%; font: 0.8125rem/1.3 var(--sans); color: var(--mut); overflow-wrap: anywhere; }
+.dr-side { display: flex; align-items: center; gap: 0.375rem; }
+.dr-side .hb.sm { min-height: 2.75rem; }
+.dr-sel { min-height: 2.75rem; max-width: 7.5rem; padding: 0 0.375rem; color: var(--txt); font: 0.8125rem var(--sans); background: #0a1316; border: 0;
+  box-shadow: inset 0 0 0 1px var(--line2); }
+.dr-chip { font: 0.8125rem var(--sans); color: var(--mut); }
+.dr-notes { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.25rem; padding-left: 5.125rem; }
+.dr-n { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font: 0.875rem/1.4 var(--sans); color: var(--txt); }
+.dr-nt { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.dr-nt .m, .dr-n .m { color: var(--mut); }
+.dr-nw { font: 0.78rem var(--sans); color: var(--dim); white-space: nowrap; }
+.dr-at { min-height: 1.75rem; padding: 0 0.375rem; border: 0; cursor: pointer; font: 600 0.75rem var(--mono); color: var(--now); background: rgba(var(--line-rgb), .1);
+  box-shadow: inset 0 0 0 1px var(--line2); }
+.dr-na { height: 2rem; width: 13rem; max-width: 100%; }
+.dr-items .stamp.a { color: var(--amb); }
+.dr-items .stamp.r { color: #ff98a6; }
+
+@media (max-width: 900px) {
+  .dr-cols { grid-template-columns: minmax(0, 1fr); }
+  .dr-list { max-height: none; }
+  .dr-notes { padding-left: 0; }
+}
+@media (max-width: 640px) {
+  .dr-item { grid-template-columns: minmax(0, 1fr); }
+  .dr-side { justify-content: flex-start; flex-wrap: wrap; }
+  .dr-note { flex-wrap: wrap; }
+  .dr-in { flex-basis: 100%; }
+}
+.st-unknown .dr-room, .st-unknown .dr-items { filter: grayscale(1); opacity: .8; }
